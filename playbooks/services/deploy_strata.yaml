@@ -5,8 +5,9 @@
 # Needs kvasir's .wslconfig memory=104GB (UD-Q4_K_XL keeps ~77 GB of experts in RAM;
 # 128 GB installed) and strata_api_key in secrets.yml. First deploy downloads ~111 GB
 # and compiles (~1 h). strata_enabled: false stops and disables the service (install
-# and model kept) and skips the build; set to true to bring it back. The model holds
-# ~88 GB of RAM while running, so keep it off unless it is actually in use.
+# and model kept) and skips the build; true (the default since 2026-11-29) enables it so it
+# starts with WSL at boot. kvasir's idle default is ComfyUI + Strata both up; the Iris board's
+# GPU broker stops/starts strata around jobs that need the card. The model holds ~88 GB of RAM.
 # Back to Q2_0: strata_family qwen, strata_model Q2_0, strata_tag Q2_0, strata_min_ram_gb 44.
 - name: Deploy Strata
   hosts: kvasir
@@ -16,7 +17,7 @@
     - ../../secrets.yml
 
   vars:
-    strata_enabled: false
+    strata_enabled: true
     strata_version: v0.2.7.1
     # Unsloth's 4-bit file: 93.1% top-1 agreement with Q8_0 (Q2_0: 80.6%)
     strata_family: unsloth
