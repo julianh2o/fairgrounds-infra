@@ -12,7 +12,13 @@ services:
       - PORT=2030
       - DATA_DIR=/data
       - TZ=America/Los_Angeles
+      - HERMES_DIR=/hermes
+      # - IRIS_CHAT_VIA=webhook   # rollback: board chat pings the webhook sub instead of /v1/runs (no chat model pick)
     volumes:
       - ./app:/app:ro
       - ./data:/data
+      # the models tab reads + writes the live config.yaml (and backups/config/) in here; nothing else is opened
+      - ${HOME:-/home/julian}/.hermes:/hermes
+      # clippy tab: the player streams original trip videos (clips.json paths are host paths under /mnt/Photos)
+      - /mnt/Photos:/mnt/Photos:ro
     restart: unless-stopped
