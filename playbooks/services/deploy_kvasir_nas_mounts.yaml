@@ -1,0 +1,112 @@
+---
+# kvasir's WSL mounts the TrueNAS shares itself over SMB, like the VMs do (playbooks/setup/fstab.yaml).
+#
+# Why: the old fstab lines were drvfs mounts of Windows' mapped drives (M:/P:/S:). Mapped drives only exist
+# inside Julian's Windows logon, so whenever WSL came up outside it (e.g. after a reboot) every mount failed
+# with "special device S: does not exist", and `nofail` hid it. A direct CIFS mount doesn't depend on Windows.
+#
+# Layout: the shares mount at the same paths as every other host (/mnt/Media, /mnt/Photos, /mnt/Store), and the
+# old letter paths (/mnt/m, /mnt/p, /mnt/s) become symlinks to them, so existing scripts keep working.
+# Mounts are systemd automounts (mounted on first access), so a slow network or NAS at boot can't wedge WSL.
+- name: Mount TrueNAS shares in kvasir's WSL
+  hosts: kvasir
+  become: yes
+  vars_files:
+    - ../../secrets.yml
+
+  vars:
+    smb_server: "10.10.0.6"
+    credentials_file: /etc/smbcredentials
+    # julian (uid 1000) owns the files, so WSL jobs can write without sudo
+    cifs_opts: >-
+      credentials=/etc/smbcredentials,uid=1000,gid=1000,vers=3.1.1,actimeo=30,rsize=4194304,wsize=4194304,file_mode=0777,dir_mode=0777,nofail,_netdev,x-systemd.automount,x-systemd.mount-timeout=30
+    mounts:
+      - { name: Media, letter: m, extra: "nobrl," }
+      - { name: Photos, letter: p, extra: "" }
+      - { name: Store, letter: s, extra: "" }
+
+  tasks:
+    - name: Ensure cifs-utils is installed
+      ansible.builtin.apt:
+        name: cifs-utils
+        state: present
+        update_cache: yes
+        cache_valid_time: 86400
+
+    - name: Deploy SMB credentials file (root only)
+      ansible.builtin.template:
+        src: "{{ inventory_dir }}/templates/smbcredentials.j2"
+        dest: "{{ credentials_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Remove the old drvfs mapped-drive lines (M:/P:/S:)
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: '^{{ item.letter | upper }}:\s+/mnt/{{ item.letter }}\s+drvfs'
+        state: absent
+      loop: "{{ mounts }}"
+      loop_control:
+        label: "{{ item.letter | upper }}:"
+
+    - name: Create mount points
+      ansible.builtin.file:
+        path: "/mnt/{{ item.name }}"
+        state: directory
+        mode: "0755"
+      loop: "{{ mounts }}"
+      loop_control:
+        label: "/mnt/{{ item.name }}"
+
+    - name: Configure fstab entries for the CIFS mounts
+      ansible.posix.mount:
+        src: "//{{ smb_server }}/{{ item.name }}"
+        path: "/mnt/{{ item.name }}"
+        fstype: cifs
+        opts: "{{ item.extra }}{{ cifs_opts }}"
+        dump: "0"
+        passno: "0"
+        state: present
+      loop: "{{ mounts }}"
+      loop_control:
+        label: "/mnt/{{ item.name }}"
+
+    # The letter paths were empty mount-point dirs. rmdir refuses non-empty dirs, so nothing can get deleted.
+    - name: Replace the empty letter dirs with symlinks to the shares
+      ansible.builtin.shell: |
+        p=/mnt/{{ item.letter }}
+        if [ -L "$p" ]; then exit 0; fi
+        if mountpoint -q "$p"; then umount "$p"; fi
+        if [ -d "$p" ]; then rmdir "$p"; fi
+        ln -s "/mnt/{{ item.name }}" "$p"
+        echo changed
+      register: letter_link
+      changed_when: "'changed' in letter_link.stdout"
+      loop: "{{ mounts }}"
+      loop_control:
+        label: "/mnt/{{ item.letter }} -> /mnt/{{ item.name }}"
+
+    - name: Reload systemd and start the automounts
+      ansible.builtin.shell: |
+        systemctl daemon-reload
+        systemctl restart remote-fs.target
+      changed_when: false
+
+    - name: Touch each share so its automount mounts
+      ansible.builtin.command:
+        cmd: "ls /mnt/{{ item.name }}"
+      loop: "{{ mounts }}"
+      loop_control:
+        label: "/mnt/{{ item.name }}"
+      changed_when: false
+      failed_when: false
+
+    - name: Verify the shares are mounted
+      ansible.builtin.shell: "findmnt -n -t cifs /mnt/{{ item.name }} && ls /mnt/{{ item.letter }}/ | head -1"
+      register: mount_check
+      loop: "{{ mounts }}"
+      loop_control:
+        label: "/mnt/{{ item.name }}"
+      changed_when: false
+      failed_when: mount_check.rc != 0

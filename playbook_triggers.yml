@@ -141,6 +141,12 @@ services:
       - templates/kvasir-svc.sh.j2
       - playbooks/services/deploy_kvasir_svc.yaml
 
+  - name: kvasir_nas_mounts
+    playbook: playbooks/services/deploy_kvasir_nas_mounts.yaml
+    paths:
+      - playbooks/services/deploy_kvasir_nas_mounts.yaml
+      - templates/smbcredentials.j2
+
   - name: hindsight
     playbook: playbooks/services/deploy_hindsight.yaml
     paths:
