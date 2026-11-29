@@ -8,7 +8,7 @@ services:
       - NODE_ENV=production
       - PORT=2999
       - DATABASE_URL=file:./data/bluebell.db
-      - TELEMETER_URL=http://10.10.0.50:8765
+      - TELEMETER_URL=http://{{ hostvars['demeter']['ansible_host'] }}:8765
       - TELEMETER_TOKEN={{ bluebell_telemeter_token }}
       - BLUEBELL_SETUP_TOKEN={{ bluebell_setup_token }}
       - WEBAUTHN_RP_ID=bluebell.julianverse.net
