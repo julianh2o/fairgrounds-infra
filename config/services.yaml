@@ -217,7 +217,9 @@ services:
     url: telemeter.julianverse.net
     type: api
     group: infrastructure
-    machine: 10.10.0.50
+    # demeter lives on the Bawdy Shop (Guests and IoT) Wi-Fi: it's the public-use computer. UniFi
+    # reserves 10.10.1.119 for it. Keep in sync with inventory.yaml's demeter ansible_host.
+    machine: &demeter_ip 10.10.1.119
     port: 8765
 
   - name: BeatSync Studio
@@ -225,7 +227,7 @@ services:
     url: beatsync.julianverse.net
     type: webapp
     group: custom
-    machine: 10.10.0.50
+    machine: *demeter_ip
     port: 8100
 
   - name: Ollama
