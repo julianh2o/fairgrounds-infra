@@ -8,7 +8,7 @@ module "europa" {
 
   # Resources
   cpu_cores    = 1
-  memory_mb    = 4096
+  memory_mb    = 2048
   disk_size_gb = 200
 
   network_bridge = "vmbr0"
