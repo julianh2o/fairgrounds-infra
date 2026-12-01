@@ -1,5 +1,5 @@
 - name: Install Node Exporter
-  hosts: vms
+  hosts: vms:njord
   become: yes
 
   roles:
