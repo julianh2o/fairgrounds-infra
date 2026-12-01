@@ -10,7 +10,7 @@ module "ceto" {
 
   # Resources
   cpu_cores    = 2
-  memory_mb    = 12288
+  memory_mb    = 7168
   disk_size_gb = 200
 
   network_bridge = "vmbr0"
