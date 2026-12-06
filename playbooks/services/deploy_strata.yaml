@@ -18,7 +18,7 @@
 
   vars:
     strata_enabled: true
-    strata_version: v0.2.7.1
+    strata_version: v0.2.28
     # Unsloth's 4-bit file: 93.1% top-1 agreement with Q8_0 (Q2_0: 80.6%)
     strata_family: unsloth
     strata_model: UD-Q4_K_XL
