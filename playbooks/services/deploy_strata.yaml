@@ -45,14 +45,16 @@
     strata_port: 8080
     strata_root: /opt/strata
     strata_src: /opt/strata/src
+    # since 0.2.16 the Terminal (setup, server, venv, run configs, logs) lives in the clone's terminal/
+    strata_home: /opt/strata/src/terminal
     strata_data: /opt/strata/data
-    strata_config: "/opt/strata/src/strata-{{ strata_tag | lower }}.json"
+    strata_config: "{{ strata_home }}/strata-{{ strata_tag | lower }}.json"
     # setup applies the refusal projection only to the qwen/coder families ("not tested with
     # UD-Q4_K_XL: left off"), so for other families the same engine flags are added to the run
     # config by hand. Setup carries hand-added args over on later runs (user_args).
     strata_cvec_args:
       - --control-vector-scaled
-      - "{{ strata_src }}/data/experimental-speed-projection/Qwen3.8-Flash-Next-experimental-speed-projection.gguf:1.0"
+      - "{{ strata_home }}/data/experimental-speed-projection/Qwen3.8-Flash-Next-experimental-speed-projection.gguf:1.0"
       - --control-vector-layer-range
       - "4"
       - "44"
@@ -191,9 +193,11 @@
       environment:
         PATH: "{{ strata_path }}"
         HOME: "{{ strata_root }}"
+        # the git task above already put the pinned tag in place; setup's own pull refuses a detached tag
+        STRATA_UPDATE_PULLED: "1"
       async: 7200
       poll: 30
-      when: strata_installed.stat.exists and strata_git.changed
+      when: strata_installed.stat.exists and (strata_git.changed or strata_force_update | default(false) | bool)
       notify: Restart strata
 
     - name: Check that setup wrote the run config
