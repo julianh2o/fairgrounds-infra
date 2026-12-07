@@ -1,0 +1,640 @@
+#!/usr/bin/env python3
+"""kvasir-profile: named GPU profiles for kvasir (what runs on the 4090: which Strata model, ComfyUI, Ollama).
+
+Profiles are YAML files in /etc/kvasir/profiles/<name>.yaml, written only by fairgrounds-infra
+(playbooks/services/deploy_kvasir_profiles.yaml, from config/kvasir-profiles/). Everything else refers to a
+profile by name. Schema and rules: config/kvasir-profiles/README.md in fairgrounds-infra.
+
+  kvasir-profile list                       all profiles as JSON (what the Iris board caches)
+  kvasir-profile status                     active profile + whether the live services match it (JSON)
+  kvasir-profile apply <name> [--dry-run]   render /etc/kvasir/strata-active.json, stop what the profile turns
+                                            off, start what it turns on, warm Ollama models; one line per step
+  kvasir-profile render <name>              print the Strata run config a profile renders to (no writes)
+  kvasir-profile seed <name>                write the run config + active record without touching services
+                                            (the deploy does this once so strata.service has a config)
+  kvasir-profile validate [--flags-json F] FILE...
+                                            schema + files on disk + engine flags; non-zero on any problem
+
+apply needs root (sudo via kvasir-svc). ComfyUI and Ollama steps go through kvasir-svc as the invoking
+user (SUDO_USER), exactly as the board's toggles do; Strata steps are systemctl on strata.service, whose
+ExecStart reads /etc/kvasir/strata-active.json. The Strata API key is never written by this script: status
+reads it from /etc/strata.env at runtime.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+
+import yaml
+
+PROFILE_DIR = os.environ.get("KVASIR_PROFILE_DIR", "/etc/kvasir/profiles")
+ETC = os.environ.get("KVASIR_ETC", "/etc/kvasir")
+ACTIVE_JSON = os.path.join(ETC, "strata-active.json")
+FLAGS_JSON = os.path.join(ETC, "strata-serve-flags.json")
+STATE_FILE = os.environ.get("KVASIR_PROFILE_STATE", "/var/lib/kvasir/active-profile.json")
+DROPIN = "/etc/systemd/system/strata.service.d/profile.conf"
+ROOT = os.environ.get("KVASIR_ROOT", "")  # tests: check files under a fake root
+STRATA_HOME = "/opt/strata/src/terminal"
+STRATA_COMPONENTS = "/opt/strata/.local/share/strata/components"
+OLLAMA_MODELS = os.environ.get("KVASIR_OLLAMA_MODELS", "/mnt/c/Users/Julian/.ollama/models")
+KVASIR_SVC = "/usr/local/bin/kvasir-svc"
+STRATA_URL = "http://127.0.0.1:8080"
+COMFY_URL = os.environ.get("KVASIR_COMFY_URL", "http://127.0.0.1:8000")
+OLLAMA_URL = "http://127.0.0.1:11434"
+STRATA_PORT = 8080
+
+NAME_RE = re.compile(r"^[a-z0-9-]+$")
+SERVED_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+OLLAMA_TAG_RE = re.compile(r"^[A-Za-z0-9._/-]+(:[A-Za-z0-9._-]+)?$")
+KEEP_ALIVE_RE = re.compile(r"^-?\d+[smh]?$")
+TOP_KEYS = {"name", "title", "about", "strata", "comfy", "ollama", "expect"}
+STRATA_KEYS = {"served_name", "exe", "model", "model_flag", "tokenizer", "arch", "args", "extra", "memlock"}
+# run-config keys the renderer owns; a profile's `extra` can't override them
+RESERVED = {"exe", "args", "tokenizer", "model_name", "arch", "port", "log", "user_args", "args_written", "gpu", "gpus_asked", "open_browser"}
+# component references the validator knows, and where each is installed
+COMPONENTS = {"strata-q4-lite": "shapes/q4_lite"}
+QWEN4_ARCH = "qwen4exp_q4_lite"
+
+
+class Bad(Exception):
+    pass
+
+
+# ---------- loading + validation ----------
+def onoff(v, where):
+    """YAML 1.1 reads on/off as booleans; accept those and the quoted words."""
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, str) and v.lower() in ("on", "off", "true", "false"):
+        return v.lower() in ("on", "true")
+    raise Bad(f"{where}: want on | off, got {v!r}")
+
+
+def is_qwen4(s):
+    exe = str(s.get("exe") or "")
+    return s.get("arch") == QWEN4_ARCH or exe.startswith("component:strata-q4-lite") or os.path.basename(exe).startswith("strata-q4-lite")
+
+
+def normalize(doc, stem=None):
+    """Schema check -> a normalized profile dict. Raises Bad with every problem found."""
+    errs = []
+    if not isinstance(doc, dict):
+        raise Bad("not a YAML mapping")
+    extra_keys = set(doc) - TOP_KEYS
+    if extra_keys:
+        errs.append(f"unknown keys: {', '.join(sorted(map(str, extra_keys)))}")
+    name = doc.get("name")
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        errs.append(f"name {name!r} must match ^[a-z0-9-]+$")
+    elif stem is not None and stem != name:
+        errs.append(f"name {name!r} must match the file name ({stem}.yaml)")
+    if not isinstance(doc.get("title"), str) or not doc["title"].strip():
+        errs.append("title: required (a short label for the dashboard)")
+    if doc.get("about") is not None and not isinstance(doc.get("about"), str):
+        errs.append("about: must be text")
+    p = {"name": name, "title": doc.get("title"), "about": doc.get("about") or "", "strata": None, "comfy": None, "ollama": None, "expect": {}}
+
+    if "strata" in doc:
+        s = doc["strata"]
+        if isinstance(s, dict):
+            bad = set(s) - STRATA_KEYS
+            if bad:
+                errs.append(f"strata: unknown keys: {', '.join(sorted(map(str, bad)))}")
+            for k in ("served_name", "exe", "model", "tokenizer"):
+                if not isinstance(s.get(k), str) or not s.get(k):
+                    errs.append(f"strata.{k}: required")
+            if isinstance(s.get("served_name"), str) and not SERVED_RE.match(s["served_name"]):
+                errs.append(f"strata.served_name {s['served_name']!r}: letters, digits, . _ - only")
+            args = s.get("args") or []
+            if not isinstance(args, list) or not all(isinstance(a, (str, int, float)) and not isinstance(a, bool) for a in args):
+                errs.append("strata.args: a list of strings")
+                args = []
+            extra = s.get("extra") or {}
+            if not isinstance(extra, dict):
+                errs.append("strata.extra: a mapping")
+                extra = {}
+            clash = RESERVED & set(extra)
+            if clash:
+                errs.append(f"strata.extra can't set {', '.join(sorted(clash))} (the renderer owns them)")
+            model_flag = s.get("model_flag", "--model")
+            if model_flag not in ("--model", "--native"):
+                errs.append("strata.model_flag: --model | --native")
+            memlock = str(s.get("memlock", "default"))
+            if memlock not in ("unlimited", "default"):
+                errs.append("strata.memlock: unlimited | default")
+            if any(str(a) in ("--port", "--host", "--config") for a in args):
+                errs.append("strata.args: --port/--host/--config belong to strata.service, not a profile")
+            p["strata"] = {"served_name": s.get("served_name"), "exe": s.get("exe"), "model": s.get("model"), "model_flag": model_flag,
+                           "tokenizer": s.get("tokenizer"), "arch": s.get("arch"), "args": [str(a) for a in args], "extra": extra,
+                           "memlock": memlock}
+        else:
+            try:
+                if onoff(s, "strata"):
+                    errs.append("strata: on needs the full block (served_name, exe, model, tokenizer, args)")
+                p["strata"] = False
+            except Bad as e:
+                errs.append(str(e))
+    if "comfy" in doc:
+        try:
+            p["comfy"] = onoff(doc["comfy"], "comfy")
+        except Bad as e:
+            errs.append(str(e))
+    if "ollama" in doc:
+        o = doc["ollama"]
+        if isinstance(o, dict):
+            bad = set(o) - {"models", "keep_alive"}
+            if bad:
+                errs.append(f"ollama: unknown keys: {', '.join(sorted(map(str, bad)))}")
+            models = o.get("models") or []
+            if not isinstance(models, list) or not all(isinstance(m, str) and OLLAMA_TAG_RE.match(m) for m in models):
+                errs.append("ollama.models: a list of full Ollama tags (name:tag)")
+                models = []
+            ka = str(o.get("keep_alive", "10m"))
+            if not KEEP_ALIVE_RE.match(ka):
+                errs.append("ollama.keep_alive: like 10m, 1h or -1")
+            p["ollama"] = {"models": models, "keep_alive": ka}
+        else:
+            try:
+                if onoff(o, "ollama"):
+                    p["ollama"] = {"models": [], "keep_alive": "10m"}
+                else:
+                    p["ollama"] = False
+            except Bad as e:
+                errs.append(str(e))
+    if p["strata"] is None and p["comfy"] is None and p["ollama"] is None:
+        errs.append("say something about at least one of strata / comfy / ollama")
+    ex = doc.get("expect") or {}
+    if not isinstance(ex, dict) or set(ex) - {"vram_gib"} or not isinstance(ex.get("vram_gib", 0), (int, float)):
+        errs.append("expect: only vram_gib (a number)")
+    else:
+        p["expect"] = ex
+    if errs:
+        raise Bad("; ".join(errs))
+    return p
+
+
+def load_file(path):
+    stem = os.path.basename(path)[:-5] if path.endswith(".yaml") else None
+    with open(path) as f:
+        try:
+            doc = yaml.safe_load(f)
+        except yaml.YAMLError as e:
+            raise Bad(f"YAML: {str(e).splitlines()[0]}")
+    return normalize(doc, stem)
+
+
+def load(name):
+    if not NAME_RE.match(name or ""):
+        raise Bad(f"bad profile name {name!r}")
+    path = os.path.join(PROFILE_DIR, name + ".yaml")
+    if not os.path.isfile(path):
+        raise Bad(f"no profile named {name} (have: {', '.join(names()) or 'none'})")
+    return load_file(path)
+
+
+def names():
+    try:
+        return sorted(f[:-5] for f in os.listdir(PROFILE_DIR) if f.endswith(".yaml") and NAME_RE.match(f[:-5]))
+    except OSError:
+        return []
+
+
+def path_of(v):
+    """An absolute path inside an arg value (control vectors read `path:scale`)."""
+    v = str(v)
+    if not v.startswith("/"):
+        return None
+    m = re.match(r"^(.*\.gguf):[0-9.]+$", v)
+    return m.group(1) if m else v
+
+
+def walk_paths(x, key=None):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            yield from walk_paths(v, k)
+    elif isinstance(x, list):
+        for v in x:
+            yield from walk_paths(v, key)
+    elif isinstance(x, str) and key not in ("log",):
+        p = path_of(x)
+        if p:
+            yield p
+
+
+def serve_flags(flags_json=None):
+    """The flags strata-q4-lite --serve takes (serve/server.py drops every other one silently)."""
+    if flags_json:
+        with open(flags_json) as f:
+            return set(json.load(f))
+    if os.path.exists(FLAGS_JSON):
+        with open(FLAGS_JSON) as f:
+            return set(json.load(f))
+    return set(dump_serve_flags())
+
+
+def dump_serve_flags():
+    py = os.path.join(STRATA_HOME, ".venv", "bin", "python")
+    out = subprocess.run([py, "-c", "import json; from strata_control import qwen4_family as F; print(json.dumps(sorted(F.STRATA_SERVE_FLAGS)))"],
+                         cwd=STRATA_HOME, capture_output=True, text=True, timeout=60)
+    if out.returncode:
+        raise Bad(f"couldn't read STRATA_SERVE_FLAGS from {STRATA_HOME}: {out.stderr.strip()[-200:]}")
+    return json.loads(out.stdout)
+
+
+def check_disk(p, flags=None):
+    """Files on disk + engine flags. Returns a list of problems."""
+    errs = []
+    s = p.get("strata")
+    if s:
+        exe = s["exe"]
+        if exe.startswith("component:"):
+            comp = exe[len("component:"):].split("/", 1)[0]
+            if comp not in COMPONENTS:
+                errs.append(f"strata.exe {exe}: unknown component (know: {', '.join(sorted(COMPONENTS))})")
+            elif not os.path.isdir(ROOT + os.path.join(STRATA_COMPONENTS, COMPONENTS[comp])):
+                errs.append(f"strata.exe {exe}: component not installed ({STRATA_COMPONENTS}/{COMPONENTS[comp]})")
+        elif not exe.startswith("/opt/strata/"):
+            errs.append(f"strata.exe {exe}: must be a component:... reference or a path under /opt/strata/")
+        elif not os.access(ROOT + exe, os.X_OK):
+            errs.append(f"strata.exe {exe}: missing or not executable")
+        seen = set()
+        for f in [s["model"], s["tokenizer"]] + [x for x in (path_of(a) for a in s["args"]) if x] + list(walk_paths(s["extra"])):
+            if f not in seen and not os.path.exists(ROOT + f):
+                errs.append(f"missing file: {f}")
+            seen.add(f)
+        if is_qwen4(s):
+            if flags is None:
+                errs.append("can't check engine flags: no STRATA_SERVE_FLAGS table")
+            else:
+                for a in [s["model_flag"]] + s["args"]:
+                    if a.startswith("--") and a not in flags:
+                        errs.append(f"strata.args: {a} isn't a strata-q4-lite --serve flag; serve would drop it silently")
+    o = p.get("ollama")
+    if o:
+        for m in o["models"]:
+            name, _, tag = m.partition(":")
+            tag = tag or "latest"
+            parts = name.split("/")
+            if len(parts) == 1:
+                rel = ["registry.ollama.ai", "library", name, tag]
+            elif "." in parts[0]:
+                rel = parts + [tag]
+            else:
+                rel = ["registry.ollama.ai"] + parts + [tag]
+            man = os.path.join(OLLAMA_MODELS, "manifests", *rel)
+            if not os.path.exists(ROOT + man):
+                errs.append(f"ollama model {m} isn't pulled (no {man})")
+    return errs
+
+
+def validate(paths, flags_json=None, files=True):
+    flags, flag_err = None, None
+    try:
+        flags = serve_flags(flags_json)
+    except (Bad, OSError, ValueError, subprocess.SubprocessError) as e:
+        flag_err = str(e)
+    bad = 0
+    served = {}
+    for path in paths:
+        try:
+            p = load_file(path)
+            errs = check_disk(p, flags) if files else []
+            if flag_err and p.get("strata") and is_qwen4(p["strata"]):
+                errs.append(flag_err)
+            if errs:
+                raise Bad("; ".join(errs))
+            if p.get("strata"):
+                served.setdefault(p["strata"]["served_name"], []).append(p["name"])
+            print(f"ok   {path}")
+        except Bad as e:
+            bad += 1
+            print(f"BAD  {path}: {e}")
+    if bad:
+        print(f"{bad} of {len(paths)} profile(s) failed validation")
+    return 1 if bad or not paths else 0
+
+
+# ---------- rendering ----------
+def render(p):
+    """The run config serve/server.py --config reads (the shape setup writes)."""
+    s = p["strata"]
+    cfg = {"exe": s["exe"], "args": [s["model_flag"], s["model"]] + s["args"], "cwd": STRATA_HOME, "tokenizer": s["tokenizer"],
+           "model_name": s["served_name"]}
+    if s.get("arch"):
+        cfg["arch"] = s["arch"]
+    cfg["log"] = os.path.join(STRATA_HOME, f"strata-profile-{p['name']}.log")
+    cfg["port"] = STRATA_PORT
+    cfg["gpu"] = 0
+    cfg["gpus_asked"] = True
+    cfg["open_browser"] = False
+    cfg.update(s["extra"])
+    return cfg
+
+
+def dropin(p):
+    s = p.get("strata") or {}
+    lim = "infinity" if s.get("memlock") == "unlimited" else ""
+    return "# written by kvasir-profile apply (the active profile's memlock)\n[Service]\n" + (f"LimitMEMLOCK={lim}\n" if lim else "")
+
+
+# ---------- live state ----------
+def http_json(url, timeout=4, headers=None, data=None):
+    req = urllib.request.Request(url, headers=headers or {}, data=data)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read() or b"null")
+
+
+def strata_key():
+    try:
+        with open("/etc/strata.env") as f:
+            for line in f:
+                if line.startswith("STRATA_API_KEY="):
+                    return line.split("=", 1)[1].strip().strip("\"'")
+    except OSError:
+        pass
+    return None
+
+
+def live():
+    st = {}
+    r = subprocess.run(["systemctl", "is-active", "--quiet", "strata"])
+    st["strata"] = {"active": r.returncode == 0, "served": None}
+    if st["strata"]["active"]:
+        try:
+            k = strata_key()
+            m = http_json(STRATA_URL + "/v1/models", headers={"Authorization": f"Bearer {k}"} if k else {})
+            st["strata"]["served"] = ((m or {}).get("data") or [{}])[0].get("id")
+        except Exception:
+            pass
+    try:
+        http_json(COMFY_URL + "/queue")
+        st["comfy"] = {"up": True}
+    except Exception:
+        st["comfy"] = {"up": False}
+    try:
+        http_json(OLLAMA_URL + "/api/version")
+        ps = http_json(OLLAMA_URL + "/api/ps") or {}
+        st["ollama"] = {"up": True, "loaded": [m.get("name") for m in ps.get("models") or []]}
+    except Exception:
+        st["ollama"] = {"up": False, "loaded": []}
+    return st
+
+
+def strays():
+    """Strata servers not started by strata.service (e.g. a hand-run nohup on another port): they hold VRAM too."""
+    try:
+        main = subprocess.run(["systemctl", "show", "-p", "MainPID", "--value", "strata"], capture_output=True, text=True).stdout.strip()
+        out = subprocess.run(["pgrep", "-af", "serve/server.py"], capture_output=True, text=True).stdout.splitlines()
+    except OSError:
+        return []
+    res = []
+    for line in out:
+        pid, _, cmd = line.partition(" ")
+        if pid == main or cmd.startswith("sudo ") or "server.py" not in cmd:
+            continue
+        port = re.search(r"--port\s+(\d+)", cmd)
+        res.append({"pid": int(pid), "port": int(port.group(1)) if port else None})
+    return res
+
+
+def read_state():
+    try:
+        with open(STATE_FILE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def write_state(name, how):
+    os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+    tmp = STATE_FILE + ".part"
+    with open(tmp, "w") as f:
+        json.dump({"name": name, "since": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "how": how}, f)
+    os.replace(tmp, STATE_FILE)
+
+
+def mismatches(p, lv):
+    out = []
+    s = p.get("strata")
+    if s is False and lv["strata"]["active"]:
+        out.append("strata is running")
+    if s:
+        if not lv["strata"]["active"]:
+            out.append("strata is stopped")
+        elif lv["strata"]["served"] and lv["strata"]["served"] != s["served_name"]:
+            out.append(f"strata serves {lv['strata']['served']}, not {s['served_name']}")
+    if p.get("comfy") is not None and p["comfy"] != lv["comfy"]["up"]:
+        out.append(f"comfy is {'down' if p['comfy'] else 'up'}")
+    o = p.get("ollama")
+    if o is False and lv["ollama"]["up"]:
+        out.append("ollama is up")
+    if o and not lv["ollama"]["up"]:
+        out.append("ollama is down")
+    return out
+
+
+# ---------- commands ----------
+def cmd_list():
+    out = []
+    for n in names():
+        try:
+            p = load(n)
+        except Bad as e:
+            out.append({"name": n, "error": str(e)})
+            continue
+        s = p["strata"]
+        out.append({"name": p["name"], "title": p["title"], "about": p["about"],
+                    "strata": ({"served_name": s["served_name"], "model": s["model"], "exe": s["exe"]} if s else s),
+                    "comfy": p["comfy"], "ollama": p["ollama"], "expect": p["expect"]})
+    print(json.dumps({"profiles": out, "active": read_state()}))
+    return 0
+
+
+def cmd_status():
+    state = read_state()
+    lv = live()
+    res = {"active": state, "live": lv, "strays": strays(), "matches": None, "mismatches": []}
+    if state and state.get("name"):
+        try:
+            res["mismatches"] = mismatches(load(state["name"]), lv)
+            res["matches"] = not res["mismatches"]
+        except Bad as e:
+            res["mismatches"] = [str(e)]
+            res["matches"] = False
+    print(json.dumps(res))
+    return 0
+
+
+def svc(service, action, dry):
+    """ComfyUI / Ollama through kvasir-svc as the invoking user, same as the board's toggles."""
+    if dry:
+        print(f"would: {service} {action}")
+        return
+    user = os.environ.get("SUDO_USER") or "julian"
+    env = {k: v for k, v in os.environ.items() if k != "SSH_ORIGINAL_COMMAND"}
+    cmd = ([KVASIR_SVC] if os.geteuid() != 0 else ["runuser", "-u", user, "--", KVASIR_SVC]) + [service, action]
+    r = subprocess.run(cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+    line = ((r.stdout + r.stderr).strip().splitlines() or [f"exit {r.returncode}"])[-1]
+    if r.returncode:
+        raise Bad(f"{service} {action}: {line}")
+    print(f"{service} {action}: {line}")
+
+
+def systemctl(*args, dry=False):
+    if dry:
+        print(f"would: systemctl {' '.join(args)}")
+        return
+    r = subprocess.run(["systemctl", *args], capture_output=True, text=True, timeout=120)
+    if r.returncode:
+        raise Bad(f"systemctl {' '.join(args)}: {(r.stderr or r.stdout).strip()[-200:]}")
+
+
+def write_if_changed(path, text, mode=0o644):
+    try:
+        with open(path) as f:
+            if f.read() == text:
+                return False
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".part"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+    return True
+
+
+def warm(models, keep_alive, dry):
+    for m in models:
+        if dry:
+            print(f"would: warm ollama {m}")
+            continue
+        body = json.dumps({"model": m, "keep_alive": int(keep_alive) if keep_alive.lstrip("-").isdigit() else keep_alive}).encode()
+        try:
+            http_json(OLLAMA_URL + "/api/generate", timeout=300, headers={"Content-Type": "application/json"}, data=body)
+            print(f"ollama warm: {m} loaded")
+        except Exception as e:
+            raise Bad(f"ollama warm {m}: {type(e).__name__}: {e}"[:200])
+
+
+def cmd_apply(name, dry=False):
+    p = load(name)
+    errs = check_disk(p, serve_flags() if p.get("strata") and is_qwen4(p["strata"]) else None)
+    if errs:
+        raise Bad("; ".join(errs))
+    if not dry and os.geteuid() != 0:
+        raise Bad("apply needs root (kvasir-svc runs it with sudo)")
+    lv = live()
+    s = p.get("strata")
+    run_cfg = (json.dumps(render(p), indent=1) + "\n") if s else None
+    cur_cfg = None
+    try:
+        with open(ACTIVE_JSON) as f:
+            cur_cfg = f.read()
+    except OSError:
+        pass
+    try:
+        with open(DROPIN) as f:
+            cur_drop = f.read()
+    except OSError:
+        cur_drop = None
+    strata_change = bool(s) and (cur_cfg != run_cfg or cur_drop != dropin(p) or not lv["strata"]["active"]
+                                 or (lv["strata"]["served"] and lv["strata"]["served"] != s["served_name"]))
+    print(f"profile {name}: {p['title']}")
+    for st in strays():
+        print(f"warning: a strata server outside strata.service is running (pid {st['pid']}, port {st['port']}); it holds VRAM too")
+    # stops first, so the card is free before anything loads
+    if p.get("ollama") is False and lv["ollama"]["up"]:
+        svc("ollama", "stop", dry)
+    if (s is False or strata_change) and lv["strata"]["active"]:
+        systemctl("stop", "strata", dry=dry)
+        print("strata stopped")
+    if s is False:
+        systemctl("disable", "--quiet", "strata", dry=dry)  # stays off across WSL restarts too
+    if p.get("comfy") is False and lv["comfy"]["up"]:
+        svc("comfy", "stop", dry)
+    # then the config, then starts (strata last: its expert cache sizes itself from the VRAM left)
+    if s and strata_change:
+        if dry:
+            print(f"would: write {ACTIVE_JSON} ({s['served_name']}) + memlock {s['memlock']}")
+        else:
+            write_if_changed(ACTIVE_JSON, run_cfg)
+            if write_if_changed(DROPIN, dropin(p)):
+                systemctl("daemon-reload")
+            print(f"strata config: {s['served_name']} (memlock {s['memlock']})")
+    if p.get("comfy") is True and not lv["comfy"]["up"]:
+        svc("comfy", "start", dry)
+    o = p.get("ollama")
+    if o:
+        if not lv["ollama"]["up"]:
+            svc("ollama", "start", dry)
+        warm([m for m in o["models"] if m not in lv["ollama"]["loaded"]], o["keep_alive"], dry)
+    if s and strata_change:
+        systemctl("enable", "--quiet", "strata", dry=dry)
+        systemctl("start", "strata", dry=dry)
+        print(f"strata starting {s['served_name']} (model loads in ~1 min)")
+    elif s:
+        print(f"strata already serving {s['served_name']}")
+    if not dry:
+        write_state(name, "apply")
+    print(f"{'would apply' if dry else 'applied'} {name}")
+    return 0
+
+
+def cmd_seed(name):
+    p = load(name)
+    if p.get("strata"):
+        write_if_changed(ACTIVE_JSON, json.dumps(render(p), indent=1) + "\n")
+        write_if_changed(DROPIN, dropin(p))
+    write_state(name, "seed")
+    print(f"seeded {name} (no services touched)")
+    return 0
+
+
+def main(argv):
+    if not argv:
+        print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
+        return 2
+    cmd, rest = argv[0], argv[1:]
+    try:
+        if cmd == "list" and not rest:
+            return cmd_list()
+        if cmd == "status" and not rest:
+            return cmd_status()
+        if cmd == "apply" and rest and len(rest) <= 2 and rest[1:] in ([], ["--dry-run"]):
+            return cmd_apply(rest[0], dry=rest[1:] == ["--dry-run"])
+        if cmd == "render" and len(rest) == 1:
+            p = load(rest[0])
+            if not p.get("strata"):
+                raise Bad(f"{rest[0]} turns strata off; nothing to render")
+            print(json.dumps(render(p), indent=1))
+            return 0
+        if cmd == "seed" and len(rest) == 1:
+            return cmd_seed(rest[0])
+        if cmd == "validate":
+            flags_json, files, paths = None, True, []
+            i = 0
+            while i < len(rest):
+                if rest[i] == "--flags-json" and i + 1 < len(rest):
+                    flags_json = rest[i + 1]
+                    i += 2
+                    continue
+                if rest[i] == "--no-files":
+                    files = False
+                else:
+                    paths.append(rest[i])
+                i += 1
+            return validate(paths, flags_json, files)
+    except Bad as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"usage: kvasir-profile list | status | apply <name> [--dry-run] | render <name> | seed <name> | validate FILE...", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

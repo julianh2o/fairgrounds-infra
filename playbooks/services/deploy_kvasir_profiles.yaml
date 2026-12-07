@@ -1,0 +1,119 @@
+---
+# kvasir profiles: named GPU setups (which Strata model, ComfyUI, Ollama) the Iris board activates by
+# name. Installs /usr/local/bin/kvasir-profile (files/kvasir-profile), validates every file in
+# config/kvasir-profiles/ ON kvasir (schema, files on disk, known engine, Qwen4 flags against
+# STRATA_SERVE_FLAGS) and only then copies them to /etc/kvasir/profiles/. One bad file fails the play
+# and nothing is replaced. Never applies a profile or touches a service: the first run seeds
+# /etc/kvasir/strata-active.json from kvasir_profile_seed so the generic strata.service has a config.
+# Order on a fresh host: this, then deploy_kvasir_svc.yaml (sudo rule + verbs), then deploy_strata.yaml.
+# See config/kvasir-profiles/README.md.
+- name: Deploy kvasir profiles
+  hosts: kvasir
+  become: yes
+
+  vars:
+    kvasir_profile_seed: chat-flash  # what strata.service served before profiles existed
+    strata_home: /opt/strata/src/terminal
+    kvasir_profile_src: "{{ playbook_dir }}/../../config/kvasir-profiles"
+
+  tasks:
+    - name: Install PyYAML for kvasir-profile
+      apt:
+        name: python3-yaml
+        state: present
+
+    - name: Create /etc/kvasir and /var/lib/kvasir
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop: [/etc/kvasir, /etc/kvasir/profiles, /var/lib/kvasir]
+
+    - name: Install kvasir-profile
+      copy:
+        src: ../../files/kvasir-profile
+        dest: /usr/local/bin/kvasir-profile
+        owner: root
+        group: root
+        mode: "0755"
+
+    # serve/server.py drops any flag strata-q4-lite --serve doesn't take, without a word; the validator
+    # checks Qwen4 profiles against this table so a dropped flag fails the deploy instead
+    - name: Read STRATA_SERVE_FLAGS from the installed Strata
+      become_user: strata
+      command:
+        argv:
+          - "{{ strata_home }}/.venv/bin/python"
+          - -c
+          - "import json; from strata_control import qwen4_family as F; print(json.dumps(sorted(F.STRATA_SERVE_FLAGS)))"
+        chdir: "{{ strata_home }}"
+      register: serve_flags
+      changed_when: false
+      check_mode: no
+
+    - name: Save the flag table for apply-time checks
+      copy:
+        dest: /etc/kvasir/strata-serve-flags.json
+        content: "{{ serve_flags.stdout | from_json | to_json }}\n"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Clear the staging dir
+      file:
+        path: /etc/kvasir/profiles.staging
+        state: absent
+
+    - name: Stage the profiles
+      copy:
+        src: "{{ item }}"
+        dest: /etc/kvasir/profiles.staging/
+        owner: root
+        group: root
+        mode: "0644"
+      with_fileglob: "{{ kvasir_profile_src }}/*.yaml"
+
+    - name: Validate every profile (schema, files on kvasir, engine flags)
+      shell: /usr/local/bin/kvasir-profile validate --flags-json /etc/kvasir/strata-serve-flags.json /etc/kvasir/profiles.staging/*.yaml
+      register: validate
+      changed_when: false
+
+    - name: Install the profiles
+      copy:
+        src: "{{ item }}"
+        dest: /etc/kvasir/profiles/
+        owner: root
+        group: root
+        mode: "0644"
+      with_fileglob: "{{ kvasir_profile_src }}/*.yaml"
+
+    - name: Find installed profiles
+      find:
+        paths: /etc/kvasir/profiles
+        patterns: "*.yaml"
+      register: installed
+
+    - name: Remove profiles deleted from the repo
+      file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ installed.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+      when: (item.path | basename) not in (query('fileglob', kvasir_profile_src + '/*.yaml') | map('basename') | list)
+
+    - name: Remove the staging dir
+      file:
+        path: /etc/kvasir/profiles.staging
+        state: absent
+
+    - name: Check for a rendered Strata config
+      stat:
+        path: /etc/kvasir/strata-active.json
+      register: active
+
+    - name: Seed the Strata config from {{ kvasir_profile_seed }} (no services touched)
+      command: /usr/local/bin/kvasir-profile seed {{ kvasir_profile_seed }}
+      when: not active.stat.exists

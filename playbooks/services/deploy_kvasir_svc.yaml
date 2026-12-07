@@ -1,8 +1,11 @@
 ---
-# kvasir-svc: lets the Iris board (arethusa) start/stop strata, ComfyUI and Ollama on kvasir.
+# kvasir-svc: lets the Iris board (arethusa) start/stop strata, ComfyUI and Ollama on kvasir, and switch
+# GPU profiles (kvasir-svc "profile list|status|apply <name>" -> kvasir-profile, installed by
+# deploy_kvasir_profiles.yaml; deploy that one first).
 # The board's key (arethusa ~/.ssh/iris_kvasir_ctl) goes into julian's authorized_keys with a
 # forced command, so it can only run /usr/local/bin/kvasir-svc "<svc> <start|stop>". strata
-# needs root for systemctl, so julian gets passwordless sudo for exactly those two commands.
+# needs root for systemctl, so julian gets passwordless sudo for exactly those commands (plus
+# kvasir-profile status / apply).
 # ComfyUI stops through the stop flag that templates/comfyui-run.ps1.j2 watches (only the
 # task's own token may kill its python).
 - name: Deploy kvasir-svc (board service toggles)
@@ -27,10 +30,13 @@
         group: root
         mode: "0755"
 
-    - name: Let julian start/stop strata without a password
+    - name: Let julian start/stop strata and switch GPU profiles without a password
       copy:
         dest: /etc/sudoers.d/kvasir-svc
-        content: "julian ALL=(root) NOPASSWD: /usr/bin/systemctl start strata, /usr/bin/systemctl stop strata\n"
+        # kvasir-profile checks the name against ^[a-z0-9-]+$ and /etc/kvasir/profiles before doing anything
+        content: |
+          julian ALL=(root) NOPASSWD: /usr/bin/systemctl start strata, /usr/bin/systemctl stop strata
+          julian ALL=(root) NOPASSWD: /usr/local/bin/kvasir-profile status, /usr/local/bin/kvasir-profile apply *
         owner: root
         group: root
         mode: "0440"

@@ -1,0 +1,28 @@
+# kvasir profile: what runs on the GPU. Schema + rules: config/kvasir-profiles/README.md
+# Values copied from setup's run config /opt/strata/src/terminal/strata-qwen4-35b-a3b-balanced.json (Dec 6).
+# Left out on purpose: --vram-reserve-mib 1600 (strata-q4-lite --serve doesn't take it; serve drops it
+# silently, so the validator refuses it).
+name: chat-qwen4
+title: Qwen4 chat
+about: Qwen4-35B Balanced owns the card. Best local chat; no room for ComfyUI.
+strata:
+  served_name: qwen4-35b-a3b-balanced
+  exe: component:strata-q4-lite/strata-q4-lite
+  model: /opt/strata/data/models/qwen4-35b-a3b/Qwen4-35B-A3B-Balanced.strata
+  tokenizer: /opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer
+  arch: qwen4exp_q4_lite
+  args: [--ple-gguf, /opt/strata/data/models/qwen4-35b-a3b/Qwen4-35B-A3B-PLE-Q8_0.gguf,
+         --max-ctx, "196608", --kv, int8]
+  extra:
+    cwd: /opt/strata/src/terminal
+    lib_dirs: []
+    drafting: "off"
+    qwen4_mtp: /opt/strata/data/models/qwen4-35b-a3b/Qwen4-35B-A3B-MTP.strata
+    qwen4_mtp_mode: "on"
+    thinking: "on"
+    effort: high
+  memlock: unlimited      # lets the 20.3 GiB PLE table pin in RAM (handoff: up to 6% faster decode)
+comfy: off
+ollama: off
+expect:
+  vram_gib: 23.1          # nvidia-smi 23,684 of 24,564 MiB (Dec 6)

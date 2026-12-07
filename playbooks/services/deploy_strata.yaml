@@ -49,6 +49,9 @@
     strata_home: /opt/strata/src/terminal
     strata_data: /opt/strata/data
     strata_config: "{{ strata_home }}/strata-{{ strata_tag | lower }}.json"
+    # what strata.service actually serves: the active kvasir profile's run config (kvasir-profile apply).
+    # setup's run config above is still written and tuned, and the chat-flash profile copies its values.
+    strata_active_config: /etc/kvasir/strata-active.json
     # setup applies the refusal projection only to the qwen/coder families ("not tested with
     # UD-Q4_K_XL: left off"), so for other families the same engine flags are added to the run
     # config by hand. Setup carries hand-added args over on later runs (user_args).
@@ -89,6 +92,13 @@
     - name: Done, strata is disabled
       meta: end_play
       when: not (strata_enabled | bool)
+
+    # strata.service serves the active kvasir profile; without a rendered one it would crash-loop
+    - name: Check a kvasir profile has been rendered (deploy_kvasir_profiles.yaml seeds one)
+      stat:
+        path: "{{ strata_active_config }}"
+      register: strata_active
+      failed_when: not strata_active.stat.exists
 
     # memory facts come back empty on the WSL kernel, so read meminfo directly
     - name: Read WSL memory

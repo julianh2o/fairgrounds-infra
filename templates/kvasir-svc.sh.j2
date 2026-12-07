@@ -1,7 +1,8 @@
 #!/bin/bash
-# kvasir-svc: start/stop strata, comfy or ollama. It's the forced command on the Iris board's
-# toggle key in julian's authorized_keys, so that key can run exactly this and nothing else.
+# kvasir-svc: start/stop strata, comfy or ollama, or switch GPU profiles. It's the forced command on the
+# Iris board's toggle key in julian's authorized_keys, so that key can run exactly this and nothing else.
 #   ssh -i iris_kvasir_ctl julian@kvasir "<strata|comfy|ollama> <start|stop>"
+#   ssh -i iris_kvasir_ctl julian@kvasir "profile <list|status|apply <name>>"   (kvasir-profile)
 # Waits briefly for the change to land and exits non-zero (with a reason) when it didn't.
 set -u
 PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
@@ -13,7 +14,18 @@ OLLAMA_LOG='{{ ollama_log }}'
 OLLAMA_MODELS='{{ ollama_models }}'
 
 read -r svc action extra <<< "${SSH_ORIGINAL_COMMAND:-$*}"
-if [ -n "${extra:-}" ] || [ -z "${action:-}" ]; then echo "usage: <strata|comfy|ollama> <start|stop>" >&2; exit 2; fi
+# profiles (kvasir-profile, deploy_kvasir_profiles.yaml): the board sends a profile name, never a path or flag
+if [ "${svc:-}" = profile ]; then
+  case "${action:-} ${extra:-}" in
+    "list ")   exec /usr/local/bin/kvasir-profile list ;;
+    "status ") exec sudo -n /usr/local/bin/kvasir-profile status ;;
+    apply\ *)
+      if [[ ! "$extra" =~ ^[a-z0-9-]+$ ]]; then echo "bad profile name: '$extra'" >&2; exit 2; fi
+      exec sudo -n /usr/local/bin/kvasir-profile apply "$extra" ;;
+    *) echo "usage: profile list | profile status | profile apply <name>" >&2; exit 2 ;;
+  esac
+fi
+if [ -n "${extra:-}" ] || [ -z "${action:-}" ]; then echo "usage: <strata|comfy|ollama> <start|stop> | profile <list|status|apply <name>>" >&2; exit 2; fi
 
 up() { # is the service answering?
   case "$1" in
