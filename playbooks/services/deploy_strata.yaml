@@ -93,12 +93,17 @@
       meta: end_play
       when: not (strata_enabled | bool)
 
-    # strata.service serves the active kvasir profile; without a rendered one it would crash-loop
-    - name: Check a kvasir profile has been rendered (deploy_kvasir_profiles.yaml seeds one)
+    # strata.service serves the active kvasir profile; without a rendered one it would crash-loop.
+    # The deploy workflow runs matrix jobs in parallel, so when one push triggers both this and
+    # deploy_kvasir_profiles.yaml, wait (up to 10 min) for that job to seed the config instead of
+    # failing on the race (happened on the #65 merge: strata checked at 12:01:31, seed at 12:02).
+    - name: Wait for a rendered kvasir profile (deploy_kvasir_profiles.yaml seeds one)
       stat:
         path: "{{ strata_active_config }}"
       register: strata_active
-      failed_when: not strata_active.stat.exists
+      until: strata_active.stat.exists
+      retries: 60
+      delay: 10
 
     # memory facts come back empty on the WSL kernel, so read meminfo directly
     - name: Read WSL memory
