@@ -1,5 +1,8 @@
 [Unit]
-Description=Strata ({{ strata_family }} {{ strata_model }}, {{ strata_version }})
+# Generic: serves whichever kvasir profile is active. kvasir-profile apply renders the run config
+# (deploy_kvasir_profiles.yaml seeds the first one) and writes LimitMEMLOCK into
+# strata.service.d/profile.conf from the profile's memlock.
+Description=Strata on :{{ strata_port }} (the active kvasir profile, {{ strata_version }})
 After=network-online.target
 Wants=network-online.target
 
@@ -10,11 +13,10 @@ WorkingDirectory={{ strata_home }}
 Environment=HOME={{ strata_root }}
 Environment=PATH={{ strata_path }}
 EnvironmentFile=/etc/strata.env
-ExecStart={{ strata_home }}/.venv/bin/python serve/server.py --engine strata --config {{ strata_config }} --host 0.0.0.0 --port {{ strata_port }}
+ExecStart={{ strata_home }}/.venv/bin/python serve/server.py --engine strata --config {{ strata_active_config }} --host 0.0.0.0 --port {{ strata_port }}
 Restart=on-failure
 RestartSec=30
 TimeoutStopSec=60
-LimitMEMLOCK=infinity
 
 [Install]
 WantedBy=multi-user.target

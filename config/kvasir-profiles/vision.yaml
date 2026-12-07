@@ -1,0 +1,9 @@
+# kvasir profile: what runs on the GPU. Schema + rules: config/kvasir-profiles/README.md
+# qwen3-vl:8b-instruct is the tag Clippy asks for (iris-board host/clippy/clippy.py VL_MODEL).
+# ComfyUI is left alone (not listed): an 8B VL model fits beside it.
+name: vision
+title: Vision (Ollama)
+about: Ollama with Qwen3-VL-8B warm for Clippy's per-frame tagging. Strata off; ComfyUI left as it is.
+strata: off
+ollama:
+  models: ["qwen3-vl:8b-instruct"]

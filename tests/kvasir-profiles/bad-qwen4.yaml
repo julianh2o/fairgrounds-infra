@@ -1,0 +1,15 @@
+# Deliberately bad: the validator must refuse it (tests/kvasir-profiles/test_kvasir_profile.py).
+# --vram-reserve-mib isn't a strata-q4-lite --serve flag (serve drops it silently), and the PLE file
+# doesn't exist.
+name: bad-qwen4
+title: Broken Qwen4
+about: unknown engine flag + a missing file
+strata:
+  served_name: qwen4-35b-a3b-balanced
+  exe: component:strata-q4-lite/strata-q4-lite
+  model: /opt/strata/data/models/qwen4-35b-a3b/Qwen4-35B-A3B-Balanced.strata
+  tokenizer: /opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer
+  arch: qwen4exp_q4_lite
+  args: [--ple-gguf, /opt/strata/data/models/qwen4-35b-a3b/Qwen4-35B-A3B-PLE-Q6_K.gguf,
+         --max-ctx, "196608", --vram-reserve-mib, "1600"]
+comfy: off

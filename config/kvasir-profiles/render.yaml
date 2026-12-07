@@ -1,0 +1,7 @@
+# kvasir profile: what runs on the GPU. Schema + rules: config/kvasir-profiles/README.md
+name: render
+title: ComfyUI renders
+about: ComfyUI gets the whole card. Strata and Ollama off.
+strata: off
+comfy: on
+ollama: off

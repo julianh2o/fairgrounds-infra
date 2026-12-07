@@ -141,6 +141,13 @@ services:
       - templates/kvasir-svc.sh.j2
       - playbooks/services/deploy_kvasir_svc.yaml
 
+  - name: kvasir_profiles
+    playbook: playbooks/services/deploy_kvasir_profiles.yaml
+    paths:
+      - config/kvasir-profiles/*.yaml
+      - files/kvasir-profile
+      - playbooks/services/deploy_kvasir_profiles.yaml
+
   - name: kvasir_nas_mounts
     playbook: playbooks/services/deploy_kvasir_nas_mounts.yaml
     paths:

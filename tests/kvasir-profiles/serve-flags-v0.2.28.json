@@ -1,0 +1,1 @@
+["--batch", "--chunk", "--device", "--embed-host", "--eos", "--gpu", "--kv", "--loop", "--loop-adapter", "--loop-coda", "--loop-file", "--loop-passes", "--max-context", "--max-ctx", "--max-tokens", "--model", "--mtp", "--native", "--parallel", "--ple-gguf", "--ram-reserve-mib", "--slots", "--spec", "--vram-budget", "--vram-reserve"]
