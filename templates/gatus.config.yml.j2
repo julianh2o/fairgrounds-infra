@@ -87,9 +87,11 @@ endpoints:
 
 {# Every real filesystem must be writable, error-free and at least 10% free.
    The result lists the offenders, so it must be empty. On macOS (demeter) only
-   the APFS Data volume counts: "/" is the sealed, always read-only system. #}
+   the APFS Data volume counts: "/" is the sealed, always read-only system.
+   device_error "no such file or directory" means the exporter can't see that
+   mount from its container (HA OS add-on), not a disk fault, so it's ignored. #}
 {% set fs_selectors = ['{fstype=~"ext4|xfs|btrfs|zfs"}', '{fstype="apfs",mountpoint="/System/Volumes/Data"}'] %}
-{% set fs_query = fs_selectors | map('regex_replace', '^(.*)$', 'node_filesystem_readonly\\1 == 1 or node_filesystem_device_error\\1 == 1 or node_filesystem_avail_bytes\\1 / node_filesystem_size_bytes\\1 < 0.10') | join(' or ') %}
+{% set fs_query = fs_selectors | map('regex_replace', '^(.*)$', 'node_filesystem_readonly\\1 == 1 or (node_filesystem_device_error\\1 == 1 unless node_filesystem_device_error{device_error="no such file or directory"}) or node_filesystem_avail_bytes\\1 / node_filesystem_size_bytes\\1 < 0.10') | join(' or ') %}
   - name: "Filesystems healthy"
     group: monitoring
     url: "http://{{ hostvars['europa'].ansible_host }}:9090/api/v1/query?query={{ fs_query | urlencode }}"
