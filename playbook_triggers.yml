@@ -27,6 +27,7 @@ services:
       - templates/prometheus.yml.j2
       - templates/prometheus.config.yml.j2
       - playbooks/services/deploy_prometheus.yaml
+      - inventory.yaml
 
   - name: cadvisor
     playbook: playbooks/services/deploy_cadvisor.yaml
@@ -218,6 +219,7 @@ services:
       - templates/gatus.config.yml.j2
       - playbooks/services/deploy_gatus.yaml
       - config/services.yaml
+      - inventory.yaml
 
   - name: minecraft
     playbook: playbooks/services/deploy_minecraft.yaml

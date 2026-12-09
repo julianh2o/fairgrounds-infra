@@ -56,5 +56,5 @@ otherhosts:
       description: OctoPrint 3D printer management server
     demeter:
       ansible_host: 10.10.1.119  # Bawdy Shop Wi-Fi (UniFi fixed IP); also services.yaml &demeter_ip
-      exporter_port: 9182
+      exporter_port: 9100  # node_exporter via `brew services` (julian's LaunchAgent)
       description: Mac mini (macOS 14.5), runs telemeter + HyperFrames
