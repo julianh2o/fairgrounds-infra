@@ -1,7 +1,6 @@
 alerting:
-  telegram:
-    token: "{{ gatus_telegram_bot_token }}"
-    id: "{{ gatus_telegram_chat_id }}"
+  discord:
+    webhook-url: "{{ discord_alerts_webhook_url }}"
     default-alert:
       send-on-resolved: true
       failure-threshold: 3
@@ -33,7 +32,7 @@ endpoints:
 {% endif %}
 {% endif %}
     alerts:
-      - type: telegram
+      - type: discord
 {% endfor %}
 
   - name: "Mousehole Cookie State"
@@ -45,7 +44,7 @@ endpoints:
       - "[BODY].hasCookie == true"
       - "[BODY].lastMamContact.reached == true"
     alerts:
-      - type: telegram
+      - type: discord
 
   - name: "Photo Sync - Julian"
     group: photos
@@ -57,7 +56,7 @@ endpoints:
       - "[STATUS] == 200"
       - "[BODY].fresh == true"
     alerts:
-      - type: telegram
+      - type: discord
         description: "No new photos in iPhoneUploads for 5+ days - check PhotoSync on Julian's phone"
 
   - name: "Photo Sync - Briana"
@@ -70,8 +69,47 @@ endpoints:
       - "[STATUS] == 200"
       - "[BODY].fresh == true"
     alerts:
-      - type: telegram
+      - type: discord
         description: "No new photos in briana folder for 5+ days - check PhotoSync on Briana's phone"
+
+{# An instant query only sees samples from the last ~5 minutes, so an empty
+   count(up) means Prometheus has stopped storing data. #}
+  - name: "Prometheus ingesting"
+    group: monitoring
+    url: "http://{{ hostvars['europa'].ansible_host }}:9090/api/v1/query?query={{ 'count(up)' | urlencode }}"
+    interval: 2m
+    conditions:
+      - "[STATUS] == 200"
+      - "len([BODY].data.result) > 0"
+    alerts:
+      - type: discord
+        description: "Prometheus has stopped storing samples"
+
+{# Every real filesystem must be writable, error-free and at least 10% free.
+   The result lists the offenders, so it must be empty. #}
+  - name: "Filesystems healthy"
+    group: monitoring
+    url: "http://{{ hostvars['europa'].ansible_host }}:9090/api/v1/query?query={{ 'node_filesystem_readonly{fstype=~"ext4|xfs|btrfs|zfs"} == 1 or node_filesystem_device_error{fstype=~"ext4|xfs|btrfs|zfs"} == 1 or node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs|zfs"} / node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs|zfs"} < 0.10' | urlencode }}"
+    interval: 2m
+    conditions:
+      - "[STATUS] == 200"
+      - "len([BODY].data.result) == 0"
+    alerts:
+      - type: discord
+        description: "A filesystem is read-only, erroring or under 10% free - check Prometheus for which host"
+
+  - name: "Hookery scheduler"
+    group: monitoring
+    url: "http://{{ hostvars['daphne'].ansible_host }}:8099/"
+    interval: 2m
+    conditions:
+      - "[CONNECTED] == true"
+      - "[STATUS] == 200"
+      - "has([BODY].schedulerAgeSeconds) == true"
+      - "[BODY].schedulerAgeSeconds < 180"
+    alerts:
+      - type: discord
+        description: "hookery's scheduler on daphne stopped, so the watchdog for Gatus is down"
 
 {% for host in groups['vms'] + groups['linuxhosts'] + groups['truenasvms'] + groups['otherhosts'] %}
 {% if hostvars[host].exporter_port is defined %}
@@ -80,9 +118,26 @@ endpoints:
     url: "http://{{ hostvars[host].ansible_host }}:{{ hostvars[host].exporter_port }}/"
     interval: 1m
     conditions:
+      - "[CONNECTED] == true"
       - "[STATUS] < 500"
       - "[RESPONSE_TIME] < 5000"
     alerts:
-      - type: telegram
+      - type: discord
 {% endif %}
+{% endfor %}
+
+{# No credentials: CONNECTED needs a real SSH handshake, which a wedged sshd
+   that accepts TCP and then resets (europa, Dec 2026) fails. #}
+{% for host in groups['vms'] + ['njord'] %}
+  - name: "{{ host }} ssh"
+    group: hosts
+    url: "ssh://{{ hostvars[host].ansible_host }}:22"
+    ssh:
+      username: ""
+      password: ""
+    interval: 2m
+    conditions:
+      - "[CONNECTED] == true"
+    alerts:
+      - type: discord
 {% endfor %}
