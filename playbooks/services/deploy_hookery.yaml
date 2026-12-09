@@ -24,4 +24,6 @@
             dest: hookery.py
           - src: hookery.photo_freshness.py.j2
             dest: hooks/photo_freshness.py
+          - src: hookery.watchdog.py.j2
+            dest: hooks/watchdog.py
         docker_compose_state: present

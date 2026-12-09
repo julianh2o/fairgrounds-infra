@@ -3,18 +3,87 @@
 Each file in hooks/ defines run(*args) returning a dict, served as JSON at
 /<module_name>/<args...>. Any exception raised by a hook becomes a 500, so
 hooks never need error-handling boilerplate and failures alert loudly.
+
+A hook may also define TASKS, a list of (cron, function) pairs. Each function
+runs in the background on its cron schedule (5 fields, UTC; *, */n, a-b, a-b/n
+and lists). A task fails by raising. ALERT_AFTER failures in a row post to the
+Discord webhook, and the first success after that posts a recovery. GET /
+reports every task plus schedulerAgeSeconds, so an outside check can tell the
+scheduler itself is alive.
 """
+import datetime
 import importlib.util
 import json
 import os
+import threading
+import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = {{ hookery_port }}
 HOOKS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hooks")
+DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
+ALERT_AFTER = 3
+
+
+def parse_cron_field(field, lo, hi):
+    values = set()
+    for part in field.split(","):
+        rng, _, step = part.partition("/")
+        if rng == "*":
+            start, end = lo, hi
+        elif "-" in rng:
+            start, end = (int(v) for v in rng.split("-"))
+        else:
+            start = end = int(rng)
+            if step:  # "5/15" means every 15 starting at 5
+                end = hi
+        values.update(range(start, end + 1, int(step or 1)))
+    if not values or min(values) < lo or max(values) > hi:
+        raise ValueError("cron field %r out of range %d-%d" % (field, lo, hi))
+    return values
+
+
+class Task:
+    def __init__(self, cron, func):
+        fields = cron.split()
+        if len(fields) != 5:
+            raise ValueError("cron needs 5 fields: %r" % cron)
+        self.cron, self.func = cron, func
+        self.minutes = parse_cron_field(fields[0], 0, 59)
+        self.hours = parse_cron_field(fields[1], 0, 23)
+        self.days = parse_cron_field(fields[2], 1, 31)
+        self.months = parse_cron_field(fields[3], 1, 12)
+        self.weekdays = {d % 7 for d in parse_cron_field(fields[4], 0, 7)}  # 0 and 7 are Sunday
+        self.day_star, self.weekday_star = fields[2] == "*", fields[4] == "*"
+        self.running = False
+        self.failures = 0
+        self.alerted = False
+        self.last_run = None
+        self.last_error = None
+
+    def due(self, t):
+        day_ok = t.day in self.days
+        weekday_ok = (t.weekday() + 1) % 7 in self.weekdays
+        # Like cron: when both day fields are restricted, either one matching is enough.
+        if self.day_star or self.weekday_star:
+            day_match = day_ok and weekday_ok
+        else:
+            day_match = day_ok or weekday_ok
+        return t.minute in self.minutes and t.hour in self.hours and t.month in self.months and day_match
+
+    def status(self):
+        return {
+            "cron": self.cron,
+            "ok": self.failures == 0,
+            "failures": self.failures,
+            "lastRun": self.last_run,
+            "lastError": self.last_error,
+        }
 
 
 def load_hooks():
-    hooks = {}
+    hooks, tasks = {}, {}
     for filename in sorted(os.listdir(HOOKS_DIR)):
         if not filename.endswith(".py"):
             continue
@@ -22,18 +91,71 @@ def load_hooks():
         spec = importlib.util.spec_from_file_location(name, os.path.join(HOOKS_DIR, filename))
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        hooks[name] = module.run
-    return hooks
+        if hasattr(module, "run"):
+            hooks[name] = module.run
+        for cron, func in getattr(module, "TASKS", []):
+            tasks["%s_%s" % (name, func.__name__)] = Task(cron, func)
+    return hooks, tasks
 
 
-HOOKS = load_hooks()
+def notify(message):
+    print(message, flush=True)
+    if not DISCORD_WEBHOOK_URL:
+        return
+    request = urllib.request.Request(
+        DISCORD_WEBHOOK_URL,
+        data=json.dumps({"content": message[:1900]}).encode(),
+        headers={"Content-Type": "application/json", "User-Agent": "hookery"},
+    )
+    try:
+        urllib.request.urlopen(request, timeout=15).close()
+    except Exception as e:
+        print("discord notify failed: %s: %s" % (type(e).__name__, e), flush=True)
+
+
+def run_task(name, task):
+    try:
+        task.func()
+    except Exception as e:
+        task.failures += 1
+        task.last_error = "%s: %s" % (type(e).__name__, e)
+        if task.failures == ALERT_AFTER:
+            task.alerted = True
+            notify(":rotating_light: hookery task `%s` failed %d times in a row: %s" % (name, task.failures, task.last_error))
+    else:
+        if task.alerted:
+            notify(":white_check_mark: hookery task `%s` recovered" % name)
+        task.failures, task.alerted, task.last_error = 0, False, None
+    finally:
+        task.last_run = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        task.running = False
+
+
+def scheduler():
+    global last_tick
+    while True:
+        time.sleep(60 - time.time() % 60)
+        now = datetime.datetime.now(datetime.timezone.utc)
+        last_tick = time.time()
+        for name, task in TASKS.items():
+            if task.due(now) and not task.running:  # never stack a slow task on itself
+                task.running = True
+                threading.Thread(target=run_task, args=(name, task), daemon=True).start()
+
+
+HOOKS, TASKS = load_hooks()
+last_tick = time.time()
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         name, *args = self.path.split("?")[0].strip("/").split("/")
         if not name:
-            self.respond(200, {"hooks": sorted(HOOKS)})
+            self.respond(200, {
+                "hooks": sorted(HOOKS),
+                "tasks": {n: t.status() for n, t in TASKS.items()},
+                "schedulerAgeSeconds": round(time.time() - last_tick),
+            })
         elif name not in HOOKS:
             self.respond(404, {"error": "unknown hook: %s" % name})
         else:
@@ -52,5 +174,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print("hookery serving %s on port %d" % (sorted(HOOKS), PORT), flush=True)
+    print("hookery serving %s, scheduling %s on port %d" % (sorted(HOOKS), sorted(TASKS), PORT), flush=True)
+    threading.Thread(target=scheduler, daemon=True).start()
     ThreadingHTTPServer(("", PORT), Handler).serve_forever()

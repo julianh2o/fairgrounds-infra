@@ -1,0 +1,48 @@
+"""Watchdog for the monitoring stack on europa, run from daphne so it survives
+europa going down. Gatus alerts on everything else; these tasks alert (through
+hookery's Discord path) when Gatus or Prometheus themselves stop working."""
+import datetime
+import json
+import urllib.parse
+import urllib.request
+
+GATUS_URL = "http://{{ hostvars['europa'].ansible_host }}:8088"
+PROMETHEUS_URL = "http://{{ hostvars['europa'].ansible_host }}:9090"
+STALE_SECONDS = 300
+
+
+def get_json(url):
+    with urllib.request.urlopen(url, timeout=20) as response:
+        return json.load(response)
+
+
+def gatus_checking():
+    """Gatus is running checks, not just serving its page."""
+    statuses = get_json(GATUS_URL + "/api/v1/endpoints/statuses?page=1&pageSize=1")
+    stamps = [r["timestamp"][:19] for endpoint in statuses for r in endpoint.get("results", [])]
+    if not stamps:
+        raise RuntimeError("gatus has no check results")
+    newest = datetime.datetime.fromisoformat(max(stamps)).replace(tzinfo=datetime.timezone.utc)
+    age = (datetime.datetime.now(datetime.timezone.utc) - newest).total_seconds()
+    if age > STALE_SECONDS:
+        raise RuntimeError("gatus's newest check result is %d minutes old" % (age // 60))
+    return {"newestResultAgeSeconds": round(age)}
+
+
+def prometheus_ingesting():
+    """Prometheus is storing samples: an instant query only sees the last ~5 minutes."""
+    query = urllib.parse.urlencode({"query": "count(up)"})
+    result = get_json(PROMETHEUS_URL + "/api/v1/query?" + query)["data"]["result"]
+    if not result:
+        raise RuntimeError("prometheus has no recent samples (count(up) is empty)")
+    return {"targets": int(result[0]["value"][1])}
+
+
+TASKS = [
+    ("* * * * *", gatus_checking),
+    ("* * * * *", prometheus_ingesting),
+]
+
+
+def run():
+    return {"gatus": gatus_checking(), "prometheus": prometheus_ingesting()}
