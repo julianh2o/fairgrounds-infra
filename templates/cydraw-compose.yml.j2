@@ -5,3 +5,6 @@ services:
     restart: unless-stopped
     ports:
       - "8085:8080"
+    # Snapshot archive (canvas itself stays in RAM only)
+    volumes:
+      - ./data:/data
