@@ -1,0 +1,9 @@
+services:
+  postly:
+    image: julianh2o/postly:latest
+    container_name: postly
+    ports:
+      - "2040:2040"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped

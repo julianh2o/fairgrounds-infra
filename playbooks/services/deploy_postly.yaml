@@ -1,0 +1,14 @@
+---
+- name: Deploy Postly
+  hosts: metis
+  become: yes
+
+  roles:
+    - role: docker_service
+      vars:
+        service_name: postly
+        compose_template: postly-compose.yml.j2
+        service_directories:
+          - path: data
+            mode: "0777"
+        docker_compose_state: present

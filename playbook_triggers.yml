@@ -85,6 +85,12 @@ services:
       - templates/flora-compose.yml.j2
       - playbooks/services/deploy_flora.yaml
 
+  - name: postly
+    playbook: playbooks/services/deploy_postly.yaml
+    paths:
+      - templates/postly-compose.yml.j2
+      - playbooks/services/deploy_postly.yaml
+
   - name: vikunja
     playbook: playbooks/services/deploy_vikunja.yaml
     paths:

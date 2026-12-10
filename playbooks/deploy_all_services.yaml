@@ -46,6 +46,9 @@
 - name: Deploy Flora
   import_playbook: services/deploy_flora.yaml
 
+- name: Deploy Postly
+  import_playbook: services/deploy_postly.yaml
+
 - name: Deploy Lights
   import_playbook: services/deploy_lights.yaml
 
