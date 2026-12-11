@@ -55,7 +55,7 @@ STRATA_KEYS = {"served_name", "exe", "model", "model_flag", "tokenizer", "arch",
 # run-config keys the renderer owns; a profile's `extra` can't override them
 RESERVED = {"exe", "args", "tokenizer", "model_name", "arch", "port", "log", "user_args", "args_written", "gpu", "gpus_asked", "open_browser"}
 # component references the validator knows, and where each is installed
-COMPONENTS = {"strata-q4-lite": "shapes/q4_lite"}
+COMPONENTS = {"strata-q4-lite": "shapes/q4_lite", "strata-hy4": "shapes/hy4"}  # Hy4-Flash: strata-hy4 refuses unknown flags itself, no table needed
 QWEN4_ARCH = "qwen4exp_q4_lite"
 
 

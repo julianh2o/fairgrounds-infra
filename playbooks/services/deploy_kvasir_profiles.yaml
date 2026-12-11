@@ -21,6 +21,9 @@
       - from: /opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer
         to: /opt/strata/data/packs/qwen4-35b-a3b-balanced-rp/tokenizer
         template: ../../files/strata-templates/qwen4-jailbreak/chat_template.jinja
+      - from: /opt/strata/data/packs/hy4-flash-sq-96/tokenizer
+        to: /opt/strata/data/packs/hy4-flash-sq-96-rp/tokenizer
+        template: ../../files/strata-templates/hy4-flash-rp/chat_template.jinja
 
   tasks:
     - name: Install PyYAML for kvasir-profile
