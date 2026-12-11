@@ -3,6 +3,9 @@
 # This playbook runs all individual service deployment playbooks in sequence
 
 # Infrastructure services (reverse proxy, monitoring, DNS)
+- name: Deploy ntfy
+  import_playbook: services/deploy_ntfy.yaml
+
 - name: Deploy Caddy
   import_playbook: services/deploy_caddy.yaml
 

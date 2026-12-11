@@ -1,0 +1,10 @@
+services:
+  ntfy:
+    image: binwiederhier/ntfy
+    command: serve
+    ports:
+      - "2586:80"
+    volumes:
+      - ./server.yml:/etc/ntfy/server.yml:ro
+      - ./cache:/var/cache/ntfy
+    restart: unless-stopped

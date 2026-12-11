@@ -1,6 +1,6 @@
 """Watchdog for the monitoring stack on europa, run from daphne so it survives
-europa going down. Gatus alerts on everything else; these tasks alert (through
-hookery's Discord path) when Gatus or Prometheus themselves stop working."""
+europa going down. These tasks send ntfy and Discord alerts through hookery
+when Gatus or Prometheus stops working."""
 import datetime
 import json
 import urllib.parse
