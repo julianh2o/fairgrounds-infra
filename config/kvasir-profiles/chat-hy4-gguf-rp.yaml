@@ -2,8 +2,9 @@
 # Hy4-Flash GGUF (AngelSlim Q4_K_M_MTP_Q8_0_Prune25) on the main strata engine, which must be built with
 # -DSTRATA_BUILD_HY4_FLASH=ON (setup's local compile leaves it off). From setup's run config
 # strata-hy4-flash-q4_k_m_mtp_q8_0_prune25.json (Dec 10, empty card), tuned by hand:
-#   --expert-vram 4.89 -> 6.5 and STRATA_HY4_FLASH_CPU_WORKERS 32 -> 15 (engine warned 32 oversubscribes the 32-thread CPU):
-#   9.5 tok/s -> 17-19.5 tok/s. --expert-vram 9.5 ran out of VRAM; --pool-workers 15 as an arg broke the engine (no CUDA stream).
+#   STRATA_HY4_FLASH_CPU_WORKERS 32 -> 15 (engine warned 32 oversubscribes the 32-thread CPU):
+#   (9.5 -> 16-19 tok/s). Keep setup's --expert-vram 4.89: 6.5 crashed and crawled on a 14K Hermes prompt (prefill ~50 tok/s,
+#   "device residency map upload failed"); 4.89 reads 19K tokens at 287 tok/s. --pool-workers as an arg breaks the engine.
 name: chat-hy4-gguf-rp
 title: Hy4-Flash GGUF RP (jailbreak)
 about: RP only. Hy4-Flash GGUF (~18 tok/s) with the jailbreak chat template; use chat-hy4-gguf for agent work. No ComfyUI.
@@ -15,7 +16,7 @@ strata:
   tokenizer: /opt/strata/data/packs/hy4-flash-q4_k_m_mtp_q8_0_prune25-rp/tokenizer
   arch: hy4-flash
   args: [--pack, /opt/strata/data/packs/hy4-flash-q4_k_m_mtp_q8_0_prune25,
-         --context, "131072", --expert-vram, "6.5",
+         --context, "131072", --expert-vram, "4.89",
          --vision-shard, /opt/strata/data/models/hy4-flash/mmproj-Hy4-flash-bf16.gguf]
   extra:
     cwd: /opt/strata/src/terminal
