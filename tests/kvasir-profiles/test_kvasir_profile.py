@@ -153,7 +153,7 @@ class TestCustomTemplate(FakeKvasir):
 
     def test_only_the_tokenizer_differs(self):
         base, rp = kp.render(kp.load("chat-qwen4")), kp.render(kp.load("chat-qwen4-rp"))
-        self.assertEqual(jb["tokenizer"], "/opt/strata/data/packs/qwen4-35b-a3b-balanced-rp/tokenizer")
+        self.assertEqual(rp["tokenizer"], "/opt/strata/data/packs/qwen4-35b-a3b-balanced-rp/tokenizer")
         for k in set(base) | set(rp):
             if k not in ("tokenizer", "log"):
                 self.assertEqual(base.get(k), rp.get(k), k)
