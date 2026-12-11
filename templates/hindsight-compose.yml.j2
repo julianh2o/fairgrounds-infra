@@ -25,6 +25,10 @@ services:
       - HINDSIGHT_API_LLM_MODEL=deepseek-flash
       - HINDSIGHT_API_LLM_API_KEY={{ hindsight_deepseek_api_key }}
       - HINDSIGHT_API_EMBEDDINGS_PROVIDER=local
+      # Embeddings on the CPU (Dec 10): the GPU is shared with Strata and Windows ComfyUI, which can't see WSL's VRAM
+      # use and fills the card; at ~24.05/24.56 GB the embedder died with "CUDA error: unspecified launch failure"
+      # and every recall returned 500 until a restart. A small model; 32 CPU threads handle it.
+      - HINDSIGHT_API_EMBEDDINGS_LOCAL_FORCE_CPU=true
       - HINDSIGHT_API_RERANKER_PROVIDER=local
       - HINDSIGHT_API_RERANKER_LOCAL_FP16=true
       - HINDSIGHT_API_WORKER_ID=hindsight-kvasir
