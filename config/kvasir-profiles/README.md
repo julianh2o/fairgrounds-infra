@@ -49,6 +49,14 @@ A service left out is left alone. One Strata engine at a time, always on :8080.
 Gotcha: YAML reads bare `on`/`off` as booleans. That's fine for `strata`/`comfy`/`ollama`, but values that
 go into the run config (`thinking: "on"`) must be quoted.
 
+## Custom chat templates
+
+Strata has no template flag; it reads `<tokenizer dir>/chat_template.jinja` at startup. To run a model with a
+different template, add an entry to `strata_custom_tokenizers` in `deploy_kvasir_profiles.yaml` (the pack's
+tokenizer dir, a new dir, and a template under `files/strata-templates/`) and point the profile's `tokenizer`
+at the new dir. Keep whatever the template text Strata sniffs to pick the dialect and output parser (for Qwen4:
+the `Reasoning effort is set to` header and the `<tool_call><function=...>` form). Example: `chat-qwen4-jb`.
+
 ## Checking without kvasir
 
 ```sh
