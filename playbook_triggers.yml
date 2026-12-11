@@ -20,6 +20,8 @@ services:
       - templates/dashboard.html.j2
       - playbooks/services/deploy_dashboard.yaml
       - config/services.yaml
+      - static/favicons/**
+      - static/dashboard-app/**
 
   - name: prometheus
     playbook: playbooks/services/deploy_prometheus.yaml

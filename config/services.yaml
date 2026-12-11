@@ -19,6 +19,7 @@ services:
 
   - name: Partyfoal
     description: Party and event invitations
+    icon: partyfoal.png
     url: events.bawdyshop.space
     access: public
     type: webapp
@@ -30,6 +31,7 @@ services:
 
   - name: Bawdy Basecamp
     description: Password-gated home base for the shop (chore list, links)
+    icon: bawdy-basecamp.png
     url: bawdyshop.space
     access: public
     type: webapp
@@ -105,6 +107,7 @@ services:
 
   - name: Dashboard
     description: Infrastructure overview
+    icon: dashboard.svg
     url: dashboard.julianverse.net
     type: webapp
     group: utilities
@@ -125,6 +128,7 @@ services:
 
   - name: Lights
     description: WLED pattern daemon (lightd) and web UI
+    icon: lights.svg
     url: lights.julianverse.net
     access: guest
     type: webapp
@@ -136,6 +140,7 @@ services:
 
   - name: Bluebell
     description: Private iMessage web client (synced from demeter's telemeter)
+    icon: bluebell.svg
     url: bluebell.julianverse.net
     type: webapp
     group: custom
@@ -146,6 +151,7 @@ services:
 
   - name: Flora
     description: Blind LoRA/workflow comparisons against kvasir's ComfyUI
+    icon: flora.svg
     url: flora.julianverse.net
     type: webapp
     group: custom
@@ -156,6 +162,7 @@ services:
 
   - name: Postly
     description: Instagram post queue for a friend's shoots
+    icon: postly.svg
     url: postly.julianverse.net
     type: webapp
     group: custom
@@ -166,6 +173,7 @@ services:
 
   - name: Fair-map
     description: Interactive map of the fairgrounds
+    icon: fair-map.svg
     url: map.julianverse.net
     access: guest
     type: webapp
@@ -235,6 +243,7 @@ services:
 
   - name: BeatSync Studio
     description: Phase-locked beat matching service feeding lightd from demeter's mic (bawdyshop account)
+    icon: beatsync.svg
     url: beatsync.julianverse.net
     type: webapp
     group: custom
@@ -284,6 +293,7 @@ services:
 
   - name: Iris
     description: Iris's scratch pad board (notes, drops, docs)
+    icon: iris.svg
     url: iris.julianverse.net
     type: webapp
     group: utilities
@@ -483,6 +493,7 @@ services:
 
   - name: Albums
     description: Unlisted trip photo albums (static, one random path per album)
+    icon: albums.svg
     url: albums.julianhartline.com
     access: public
     type: webapp
@@ -500,6 +511,7 @@ services:
 
   - name: CYDraw
     description: Collaborative drawing app for ESP32 CYD devices
+    icon: cydraw.svg
     url: cydraw.bawdyshop.space
     access: public
     type: webapp
@@ -563,6 +575,7 @@ services:
 
   - name: Outreach
     description: Outreach application
+    icon: outreach.svg
     url: outreach.julianverse.net
     type: webapp
     group: custom
