@@ -12,6 +12,4 @@ write the turn and thinking markers as plain text the model never saw as control
 would look for the wrong reasoning/tool tags. Its other change (accepting `low` effort) is also left out: Strata's template
 takes no_think / high / max.
 
-The prefill is written with real line breaks: Strata renders a `\n` escape inside a template string literally.
-
 Like no-think mode in the stock template, `reasoning_effort: no_think` skips the prefill (the think block closes at once).

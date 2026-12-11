@@ -1,0 +1,83 @@
+# kvasir profile: what runs on the GPU. Schema + rules: config/kvasir-profiles/README.md
+# Hy4-Flash GGUF (AngelSlim Q4_K_M_MTP_Q8_0_Prune25) on the main strata engine, which must be built with
+# -DSTRATA_BUILD_HY4_FLASH=ON (setup's local compile leaves it off). From setup's run config
+# strata-hy4-flash-q4_k_m_mtp_q8_0_prune25.json (Dec 10, empty card), tuned by hand:
+#   --expert-vram 4.89 -> 6.5 and STRATA_HY4_FLASH_CPU_WORKERS 32 -> 15 (engine warned 32 oversubscribes the 32-thread CPU):
+#   9.5 tok/s -> 17-19.5 tok/s. --expert-vram 9.5 ran out of VRAM; --pool-workers 15 as an arg broke the engine (no CUDA stream).
+name: chat-hy4-gguf
+title: Hy4-Flash GGUF chat
+about: Tencent Hy4-Flash 220B-A12B, GGUF Q4_K_M Prune25 on the Strata engine (~18 tok/s). Stock template. No ComfyUI.
+strata:
+  served_name: hy4-flash-q4_k_m_mtp_q8_0_prune25
+  exe: /opt/strata/src/terminal/engine/strata
+  model_flag: --native
+  model: /opt/strata/data/models/hy4-flash/Hy4-flash-Q4_K_M_MTP_Q8_0_Prune25-00001-of-00002.gguf
+  tokenizer: /opt/strata/data/packs/hy4-flash-q4_k_m_mtp_q8_0_prune25/tokenizer
+  arch: hy4-flash
+  args: [--pack, /opt/strata/data/packs/hy4-flash-q4_k_m_mtp_q8_0_prune25,
+         --context, "131072", --expert-vram, "6.5",
+         --vision-shard, /opt/strata/data/models/hy4-flash/mmproj-Hy4-flash-bf16.gguf]
+  extra:
+    cwd: /opt/strata/src/terminal
+    backend: cuda
+    kv: int8
+    parallel: 1
+    mtp: false
+    mtp_resident_bytes: 0
+    drafting: "off"
+    split_engine: "off"
+    hy4_gguf_build: Q4_K_M_MTP_Q8_0_Prune25
+    lib_dirs: [/usr/local/cuda-13.0/bin, /usr/local/cuda-13.0/lib64]
+    env:
+      STRATA_MMQ_KQ: "1"
+      STRATA_HY4_FLASH_INDEXER: "1"
+      STRATA_HY4_FLASH_DENSE_ARENA: "1"
+      STRATA_HY4_FLASH_DEVICE_EPOCH: "1"
+      STRATA_HY4_FLASH_COMPACT_PAIR_GU: "1"
+      STRATA_HY4_FLASH_RESIDENT_PAIR_GU: "1"
+      STRATA_HY4_FLASH_PIN_EXPERT_MMAP: "1"
+      STRATA_HY4_FLASH_GRAPHS: "1"
+      STRATA_HY4_FLASH_TOKEN_GRAPH: "1"
+      STRATA_HY4_FLASH_ASYNC_MOE: "1"
+      STRATA_HY4_FLASH_HOT_CACHE: "1"
+      STRATA_HY4_FLASH_ASYNC_COMPACT_MISS: "1"
+      STRATA_HY4_FLASH_ASYNC_DEVICE_PLAN: "1"
+      STRATA_HY4_FLASH_ASYNC_ROUTER_PUBLISH: "1"
+      STRATA_HY4_FLASH_ASYNC_SHARED_STREAM: "1"
+      STRATA_HY4_FLASH_CPU_CACHE_FIRST: "1"
+      STRATA_HY4_FLASH_CPU_DIRECT_PARTS: "1"
+      STRATA_CPU_Q81_VECTOR_QUANT: "1"
+      STRATA_CPU_Q81_PAIR_GU: "1"
+      STRATA_HY4_FLASH_PREFILL_PIPELINE: "1"
+      STRATA_HY4_FLASH_PREFILL_RESIDENT_MMQ: "1"
+      STRATA_HY4_FLASH_PREFILL_ROW_PLAN: "1"
+      STRATA_HY4_FLASH_PREFILL_ROW_SCATTER: "1"
+      STRATA_HY4_FLASH_PREFILL_QUANT_REUSE: "1"
+      STRATA_HY4_FLASH_PREFILL_HOST_ASYNC: "1"
+      STRATA_HY4_FLASH_PREFILL_DIRECT_DMA: "1"
+      STRATA_HY4_FLASH_CPU_Q81_ALIGNED: "1"
+      STRATA_HY4_FLASH_PREFILL_LAYER_MAJOR: "1"
+      STRATA_HY4_FLASH_ASYNC_MAP_SYNC_ONCE: "0"
+      STRATA_HY4_FLASH_ASYNC_SHARED_EARLY: "0"
+      STRATA_HY4_FLASH_ASYNC_SINGLE_PHASE: "0"
+      HY4_FLASH_ASYNC_PARALLEL_PIPELINE: "0"
+      HY4_FLASH_ASYNC_STAGE_PIPELINE: "0"
+      STRATA_HY4_FLASH_HOT_CPU_COLD_FIRST: "0"
+      STRATA_CPU_Q81_PAIR_VNNI: "0"
+      STRATA_HY4_FLASH_CPU_NATIVE_Q8K: "0"
+      STRATA_HY4_FLASH_PREFILL_BORROW: "0"
+      STRATA_HY4_FLASH_CPU_SPLIT: "auto"
+      STRATA_HY4_FLASH_CPU_MISS_MAX: "16"
+      STRATA_HY4_FLASH_CPU_WORKERS: "15"
+      STRATA_HY4_FLASH_PREFILL_OFFLOAD_MMQ: "64"
+      STRATA_HY4_FLASH_PREFILL_GROUP_ROWS: "1024"
+      STRATA_HY4_FLASH_PREFILL_CHUNK: "1024"
+      STRATA_HY4_FLASH_PREFILL_SUPERCHUNK: "8192"
+      HY4_FLASH_ASYNC_STAGE_MAX_MISSES: "2"
+      HY4_FLASH_DIRECT_CONTEXT: "131072"
+      STRATA_HY4_FLASH_KV: "q8_0"
+  memlock: unlimited      # STRATA_HY4_FLASH_PIN_EXPERT_MMAP pins the expert mmap
+comfy: off
+ollama: off
+expect:
+  vram_gib: 20.3          # nvidia-smi 20,742 MiB under load (Dec 10)

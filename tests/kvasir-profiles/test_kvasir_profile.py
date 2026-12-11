@@ -51,18 +51,20 @@ class FakeKvasir(unittest.TestCase):
         self.root = self.tmp.name
         kp.ROOT = self.root
         kp.PROFILE_DIR = PROFILES
+        wanted = []
         for path in REAL:
             p = kp.load_file(path)
             s = p.get("strata")
             if s:
                 files = [s["model"], s["tokenizer"]] + [x for x in (kp.path_of(a) for a in s["args"]) if x] + list(kp.walk_paths(s["extra"]))
-                for f in files:
-                    self.touch(f)
+                wanted.extend(files)
                 if s["exe"].startswith("/"):
                     self.touch(s["exe"], exe=True)
             for m in (p.get("ollama") or {}).get("models", []):
                 name, _, tag = m.partition(":")
                 self.touch(os.path.join(kp.OLLAMA_MODELS, "manifests", "registry.ollama.ai", "library", name, tag))
+        for f in sorted(set(wanted), key=len, reverse=True):  # deepest first: a dir arg (--pack) holds other profiles' paths
+            self.touch(f)
         os.makedirs(self.root + os.path.join(kp.STRATA_COMPONENTS, "shapes", "q4_lite"), exist_ok=True)
         os.makedirs(self.root + os.path.join(kp.STRATA_COMPONENTS, "shapes", "hy4"), exist_ok=True)
 
@@ -81,10 +83,10 @@ class FakeKvasir(unittest.TestCase):
 
 class TestRealProfiles(FakeKvasir):
     def test_the_premade_profiles_validate(self):
-        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-hy4", "chat-hy4-rp", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
+        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-hy4", "chat-hy4-gguf", "chat-hy4-gguf-rp", "chat-hy4-rp", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out.count("ok   "), 7, out)
+        self.assertEqual(out.count("ok   "), 9, out)
 
     def test_the_bad_profile_fails_loudly(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, BAD)
@@ -95,7 +97,7 @@ class TestRealProfiles(FakeKvasir):
     def test_one_bad_file_fails_the_whole_set(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL, BAD)
         self.assertEqual(rc, 1)
-        self.assertIn("1 of 8 profile(s) failed", out)
+        self.assertIn("1 of 10 profile(s) failed", out)
 
     def test_missing_files_and_engine(self):
         os.remove(self.root + "/opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer")
@@ -138,7 +140,7 @@ class TestRealProfiles(FakeKvasir):
         self.assertEqual(rc, 0)
         d = json.loads(out)
         by = {p["name"]: p for p in d["profiles"]}
-        self.assertEqual(sorted(by), ["chat-flash", "chat-hy4", "chat-hy4-rp", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
+        self.assertEqual(sorted(by), ["chat-flash", "chat-hy4", "chat-hy4-gguf", "chat-hy4-gguf-rp", "chat-hy4-rp", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
         self.assertEqual(by["chat-qwen4"]["strata"]["served_name"], "qwen4-35b-a3b-balanced")
         self.assertIs(by["chat-qwen4"]["comfy"], False)
         self.assertIs(by["render"]["strata"], False)
@@ -192,6 +194,24 @@ class TestHy4(FakeKvasir):
             src = f.read()
         self.assertIn("set HYTK = ':opensource'", src)
         self.assertNotIn("6124c78e", src)
+        self.assertIn("effective_jailbreak", src)
+
+
+class TestHy4Gguf(FakeKvasir):
+    TEMPLATE = os.path.join(os.path.dirname(PROFILES), "..", "files", "strata-templates", "hy4-flash-gguf-rp", "chat_template.jinja")
+
+    def test_gguf_rp_only_swaps_the_tokenizer(self):
+        base, rp = kp.render(kp.load("chat-hy4-gguf")), kp.render(kp.load("chat-hy4-gguf-rp"))
+        self.assertEqual(base["exe"], "/opt/strata/src/terminal/engine/strata")
+        self.assertEqual(base["env"]["STRATA_HY4_FLASH_CPU_WORKERS"], "15")
+        for k in set(base) | set(rp):
+            if k not in ("tokenizer", "log"):
+                self.assertEqual(base.get(k), rp.get(k), k)
+
+    def test_gguf_rp_template_uses_the_gguf_suffix(self):
+        with open(self.TEMPLATE, encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("set HYTK = ':6124c78e'", src)
         self.assertIn("effective_jailbreak", src)
 
 
