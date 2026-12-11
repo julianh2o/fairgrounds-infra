@@ -125,6 +125,9 @@
 - name: Deploy Kopia
   import_playbook: services/deploy_kopia.yaml
 
+- name: Deploy Project NOMAD
+  import_playbook: services/deploy_nomad.yaml
+
 # Pi-hole last: a failed play that targets only europa aborts the whole run,
 # so nothing else should sit behind it.
 - name: Deploy Pi-hole

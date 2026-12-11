@@ -136,6 +136,12 @@ services:
       - templates/kopia-compose.yml.j2
       - playbooks/services/deploy_kopia.yaml
 
+  - name: nomad
+    playbook: playbooks/services/deploy_nomad.yaml
+    paths:
+      - templates/nomad-compose.yml.j2
+      - playbooks/services/deploy_nomad.yaml
+
   - name: comfyui
     playbook: playbooks/services/deploy_comfyui.yaml
     paths:
