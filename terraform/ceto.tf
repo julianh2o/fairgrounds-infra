@@ -9,7 +9,7 @@ module "ceto" {
   bios        = "ovmf"
 
   # Resources
-  cpu_cores    = 2
+  cpu_cores    = 4
   memory_mb    = 12288
   disk_size_gb = 200
 
