@@ -1,0 +1,24 @@
+---
+- name: Deploy Project NOMAD
+  hosts: ceto
+  become: yes
+
+  vars_files:
+    - ../../secrets.yml
+
+  pre_tasks:
+    - name: Ensure the content directory exists on the Store share
+      ansible.builtin.file:
+        path: /mnt/Store/Nomad
+        state: directory
+        mode: '0755'
+
+  roles:
+    - role: docker_service
+      vars:
+        service_name: nomad
+        compose_template: nomad-compose.yml.j2
+        service_directories:
+          - mysql
+          - redis
+        docker_compose_state: present

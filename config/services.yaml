@@ -543,6 +543,23 @@ services:
     machine: 10.10.0.10
     port: 51515
 
+  - name: NOMAD
+    description: Offline knowledge server (Project NOMAD)
+    url: nomad.julianverse.net
+    type: webapp
+    group: utilities
+    machine: 10.10.0.10
+    port: 2070
+
+  # Kiwix, started by NOMAD; NOMAD's Information Library link points here
+  - name: Wiki
+    description: Offline Wikipedia and reference library (Kiwix)
+    url: wiki.julianverse.net
+    type: webapp
+    group: utilities
+    machine: 10.10.0.10
+    port: 8090
+
   - name: Outreach
     description: Outreach application
     url: outreach.julianverse.net
