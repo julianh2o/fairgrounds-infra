@@ -12,4 +12,4 @@ Qwen4 dialect and output parser (`qwen4_dialect.is_qwen4_template`, `frontend.pa
 
 Strata has no template flag: it reads `<tokenizer dir>/chat_template.jinja` at startup. So
 `deploy_kvasir_profiles.yaml` builds a second tokenizer dir (the pack's files + this template) and the
-`chat-qwen4-jb` profile points `tokenizer` at it.
+`chat-qwen4-rp` profile points `tokenizer` at it.

@@ -80,7 +80,7 @@ class FakeKvasir(unittest.TestCase):
 
 class TestRealProfiles(FakeKvasir):
     def test_the_premade_profiles_validate(self):
-        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-qwen4", "chat-qwen4-jb", "render", "vision"])
+        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL)
         self.assertEqual(rc, 0, out)
         self.assertEqual(out.count("ok   "), 5, out)
@@ -137,7 +137,7 @@ class TestRealProfiles(FakeKvasir):
         self.assertEqual(rc, 0)
         d = json.loads(out)
         by = {p["name"]: p for p in d["profiles"]}
-        self.assertEqual(sorted(by), ["chat-flash", "chat-qwen4", "chat-qwen4-jb", "render", "vision"])
+        self.assertEqual(sorted(by), ["chat-flash", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
         self.assertEqual(by["chat-qwen4"]["strata"]["served_name"], "qwen4-35b-a3b-balanced")
         self.assertIs(by["chat-qwen4"]["comfy"], False)
         self.assertIs(by["render"]["strata"], False)
@@ -147,16 +147,16 @@ class TestRealProfiles(FakeKvasir):
 
 
 class TestCustomTemplate(FakeKvasir):
-    """chat-qwen4-jb: same engine as chat-qwen4, its own tokenizer dir (deploy_kvasir_profiles.yaml builds it)."""
+    """chat-qwen4-rp: same engine as chat-qwen4, its own tokenizer dir (deploy_kvasir_profiles.yaml builds it)."""
 
     TEMPLATE = os.path.join(os.path.dirname(PROFILES), "..", "files", "strata-templates", "qwen4-jailbreak", "chat_template.jinja")
 
     def test_only_the_tokenizer_differs(self):
-        base, jb = kp.render(kp.load("chat-qwen4")), kp.render(kp.load("chat-qwen4-jb"))
-        self.assertEqual(jb["tokenizer"], "/opt/strata/data/packs/qwen4-35b-a3b-balanced-jb/tokenizer")
-        for k in set(base) | set(jb):
+        base, rp = kp.render(kp.load("chat-qwen4")), kp.render(kp.load("chat-qwen4-rp"))
+        self.assertEqual(jb["tokenizer"], "/opt/strata/data/packs/qwen4-35b-a3b-balanced-rp/tokenizer")
+        for k in set(base) | set(rp):
             if k not in ("tokenizer", "log"):
-                self.assertEqual(base.get(k), jb.get(k), k)
+                self.assertEqual(base.get(k), rp.get(k), k)
 
     def test_template_keeps_what_strata_sniffs(self):
         # serve picks the Qwen4 dialect + output parser from the template text; losing either breaks effort and tool calls

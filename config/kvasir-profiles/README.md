@@ -55,7 +55,7 @@ Strata has no template flag; it reads `<tokenizer dir>/chat_template.jinja` at s
 different template, add an entry to `strata_custom_tokenizers` in `deploy_kvasir_profiles.yaml` (the pack's
 tokenizer dir, a new dir, and a template under `files/strata-templates/`) and point the profile's `tokenizer`
 at the new dir. Keep whatever the template text Strata sniffs to pick the dialect and output parser (for Qwen4:
-the `Reasoning effort is set to` header and the `<tool_call><function=...>` form). Example: `chat-qwen4-jb`.
+the `Reasoning effort is set to` header and the `<tool_call><function=...>` form). Example: `chat-qwen4-rp`.
 
 ## Checking without kvasir
 

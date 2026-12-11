@@ -19,7 +19,7 @@
     # different template points `tokenizer` at a copy of the pack's dir with the template swapped in.
     strata_custom_tokenizers:
       - from: /opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer
-        to: /opt/strata/data/packs/qwen4-35b-a3b-balanced-jb/tokenizer
+        to: /opt/strata/data/packs/qwen4-35b-a3b-balanced-rp/tokenizer
         template: ../../files/strata-templates/qwen4-jailbreak/chat_template.jinja
 
   tasks:
