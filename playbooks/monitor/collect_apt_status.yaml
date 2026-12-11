@@ -23,12 +23,10 @@
     - name: Save host snapshot on the controller
       vars:
         upgrades: "{{ apt_simulation.stdout_lines | select('match', '^Inst ') | list }}"
-        report:
-          upgradable: "{{ upgrades | length }}"
-          security: "{{ upgrades | select('search', '(?i)(-security|debian-security|ubuntu-esm)') | list | length }}"
-          rebootRequired: "{{ reboot_flag.stat.exists }}"
+        security: "{{ upgrades | select('search', '(?i)(-security|debian-security|ubuntu-esm)') | list }}"
       ansible.builtin.copy:
-        content: "{{ report | to_json }}"
+        # One expression so the counts stay numbers on any ansible-core (2.14 stringifies templated vars).
+        content: "{{ {'upgradable': upgrades | length, 'security': security | length, 'rebootRequired': reboot_flag.stat.exists | bool} | to_json }}"
         dest: "{{ olympus_report_dir }}/{{ inventory_hostname }}.json"
         mode: '0600'
       delegate_to: localhost
