@@ -64,6 +64,7 @@ class FakeKvasir(unittest.TestCase):
                 name, _, tag = m.partition(":")
                 self.touch(os.path.join(kp.OLLAMA_MODELS, "manifests", "registry.ollama.ai", "library", name, tag))
         os.makedirs(self.root + os.path.join(kp.STRATA_COMPONENTS, "shapes", "q4_lite"), exist_ok=True)
+        os.makedirs(self.root + os.path.join(kp.STRATA_COMPONENTS, "shapes", "hy4"), exist_ok=True)
 
     def tearDown(self):
         kp.ROOT = ""
@@ -80,10 +81,10 @@ class FakeKvasir(unittest.TestCase):
 
 class TestRealProfiles(FakeKvasir):
     def test_the_premade_profiles_validate(self):
-        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
+        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-hy4", "chat-hy4-rp", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out.count("ok   "), 5, out)
+        self.assertEqual(out.count("ok   "), 7, out)
 
     def test_the_bad_profile_fails_loudly(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, BAD)
@@ -94,7 +95,7 @@ class TestRealProfiles(FakeKvasir):
     def test_one_bad_file_fails_the_whole_set(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL, BAD)
         self.assertEqual(rc, 1)
-        self.assertIn("1 of 6 profile(s) failed", out)
+        self.assertIn("1 of 8 profile(s) failed", out)
 
     def test_missing_files_and_engine(self):
         os.remove(self.root + "/opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer")
@@ -137,7 +138,7 @@ class TestRealProfiles(FakeKvasir):
         self.assertEqual(rc, 0)
         d = json.loads(out)
         by = {p["name"]: p for p in d["profiles"]}
-        self.assertEqual(sorted(by), ["chat-flash", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
+        self.assertEqual(sorted(by), ["chat-flash", "chat-hy4", "chat-hy4-rp", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
         self.assertEqual(by["chat-qwen4"]["strata"]["served_name"], "qwen4-35b-a3b-balanced")
         self.assertIs(by["chat-qwen4"]["comfy"], False)
         self.assertIs(by["render"]["strata"], False)
@@ -165,6 +166,32 @@ class TestCustomTemplate(FakeKvasir):
         self.assertIn("Reasoning effort is set to", src)
         self.assertIn("<tool_call>", src)
         self.assertIn("<function=", src)
+        self.assertIn("effective_jailbreak", src)
+
+
+class TestHy4(FakeKvasir):
+    TEMPLATE = os.path.join(os.path.dirname(PROFILES), "..", "files", "strata-templates", "hy4-flash-rp", "chat_template.jinja")
+
+    def test_renders_the_hy4_engine_config(self):
+        cfg = kp.render(kp.load("chat-hy4"))
+        self.assertEqual(cfg["exe"], "component:strata-hy4")
+        self.assertEqual(cfg["arch"], "hy4flash")
+        self.assertEqual(cfg["args"][:2], ["--native", "/opt/strata/data/models/hy4-flash/Hy4-Flash-SQ-96.strata"])
+        self.assertEqual(cfg["drafting"], "dfly2")
+
+    def test_rp_only_swaps_the_tokenizer(self):
+        base, rp = kp.render(kp.load("chat-hy4")), kp.render(kp.load("chat-hy4-rp"))
+        self.assertEqual(rp["tokenizer"], "/opt/strata/data/packs/hy4-flash-sq-96-rp/tokenizer")
+        for k in set(base) | set(rp):
+            if k not in ("tokenizer", "log"):
+                self.assertEqual(base.get(k), rp.get(k), k)
+
+    def test_rp_template_keeps_the_tokenizers_markers(self):
+        # the shipped tokenizer only has the :opensource control tokens; serve/hytk.py reads the suffix from the template
+        with open(self.TEMPLATE, encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("set HYTK = ':opensource'", src)
+        self.assertNotIn("6124c78e", src)
         self.assertIn("effective_jailbreak", src)
 
 

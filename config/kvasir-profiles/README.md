@@ -57,6 +57,9 @@ tokenizer dir, a new dir, and a template under `files/strata-templates/`) and po
 at the new dir. Keep whatever the template text Strata sniffs to pick the dialect and output parser (for Qwen4:
 the `Reasoning effort is set to` header and the `<tool_call><function=...>` form). Example: `chat-qwen4-rp`.
 
+Hy4-Flash (`chat-hy4`, `chat-hy4-rp`) runs on the `strata-hy4` component with `model_flag: --native`; that engine
+refuses unknown flags at start, so its args are not checked against `STRATA_SERVE_FLAGS`.
+
 ## Checking without kvasir
 
 ```sh

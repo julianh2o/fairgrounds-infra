@@ -1,0 +1,29 @@
+# kvasir profile: what runs on the GPU. Schema + rules: config/kvasir-profiles/README.md
+# Values from setup's run config /opt/strata/src/terminal/strata-hy4-flash-sq-96.json (Dec 10), except the expert split:
+# setup ran while Qwen4 held the card, so it wrote --vram-experts-gb 0.00 / --ram-experts-gb 82.93. These are
+# strata_control.hy4_fit.place("SQ-96", 24 GiB, 101 GiB, ctx=131072, vision=True) for an empty 4090.
+# strata-hy4 refuses any flag it doesn't know, so a bad arg fails the start loudly (no STRATA_SERVE_FLAGS check needed).
+name: chat-hy4-rp
+title: Hy4-Flash RP (jailbreak)
+about: RP only. Hy4-Flash SQ-96 with the jailbreak chat template (prefilled roleplay reasoning); use chat-hy4 for agent work. No ComfyUI.
+strata:
+  served_name: hy4-flash-sq-96
+  exe: component:strata-hy4
+  model_flag: --native
+  model: /opt/strata/data/models/hy4-flash/Hy4-Flash-SQ-96.strata
+  tokenizer: /opt/strata/data/packs/hy4-flash-sq-96-rp/tokenizer
+  arch: hy4flash
+  args: [--engram, /opt/strata/data/models/hy4-flash/Hy4-Flash-Engram-Q8.strata,
+         --max-context, "131072", --session-reuse, "1",
+         --vision, /opt/strata/data/models/hy4-flash/Hy4-Flash-Vision.strata,
+         --vram-experts-gb, "16.02", --ram-experts-gb, "66.91"]
+  extra:
+    cwd: /opt/strata/src/terminal
+    lib_dirs: []
+    drafting: dfly2
+    shape_title: Tencent Hy4-Flash
+  memlock: default
+comfy: off
+ollama: off
+expect:
+  vram_gib: 22.0          # estimate (hy4_fit: 16 GB experts + trunk/KV); replace with nvidia-smi once measured
