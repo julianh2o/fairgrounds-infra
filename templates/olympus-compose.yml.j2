@@ -1,0 +1,35 @@
+services:
+  olympus:
+    image: julianh2o/olympus:latest
+    container_name: olympus
+    init: true
+    ports:
+      - "2055:2999"
+    environment:
+      DATABASE_URL: file:/app/data/olympus.db
+      WEBAUTHN_RP_ID: olympus.julianverse.net
+      WEBAUTHN_ORIGIN: https://olympus.julianverse.net
+      OLYMPUS_SETUP_TOKEN: {{ olympus_setup_token | replace('$', '$$') | to_json }}
+      ANSIBLE_VAULT_PASSWORD: {{ lookup('ansible.builtin.file', inventory_dir + '/.vault_pass') | replace('$', '$$') | to_json }}
+      GITHUB_TOKEN: {{ olympus_github_token | default('') | replace('$', '$$') | to_json }}
+      DISCORD_WEBHOOK_URL: {{ discord_alerts_webhook_url | replace('$', '$$') | to_json }}
+      WAN_HOST: njord
+      WAN_INTERFACE: nic0  # njord's 1 Gbit uplink, shared by every VM
+    volumes:
+      - ./data:/app/data
+    secrets:
+      - olympus_deploy_key
+      - github_known_hosts
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:2999/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+secrets:
+  olympus_deploy_key:
+    file: ./secrets/deploy_key
+  github_known_hosts:
+    file: ./secrets/github_known_hosts

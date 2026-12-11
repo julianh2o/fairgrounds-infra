@@ -1,0 +1,20 @@
+---
+- name: Collect running Docker images
+  hosts: vms:njord:kvasir
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Inspect running containers and their images
+      ansible.builtin.script:
+        cmd: ../../files/olympus-docker-state.py
+        executable: python3
+      register: docker_state
+      changed_when: false
+
+    - name: Save host snapshot on the controller
+      ansible.builtin.copy:
+        content: "{{ docker_state.stdout | trim }}"
+        dest: "{{ olympus_report_dir }}/{{ inventory_hostname }}.json"
+        mode: '0600'
+      delegate_to: localhost
+      become: false

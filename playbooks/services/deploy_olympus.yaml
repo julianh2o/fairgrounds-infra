@@ -1,0 +1,36 @@
+---
+- name: Deploy Olympus
+  hosts: arethusa
+  become: true
+  vars_files:
+    - ../../secrets.yml
+    - ../../secrets/olympus.vault.yml
+  pre_tasks:
+    - name: Create Olympus secret directory
+      ansible.builtin.file:
+        path: /opt/olympus/secrets
+        state: directory
+        mode: '0700'
+
+    - name: Install Olympus deploy key
+      ansible.builtin.copy:
+        content: "{{ olympus_deploy_key }}"
+        dest: /opt/olympus/secrets/deploy_key
+        mode: '0600'
+      no_log: true
+
+    - name: Install GitHub SSH host keys
+      ansible.builtin.copy:
+        src: ../../files/olympus-github-known-hosts
+        dest: /opt/olympus/secrets/github_known_hosts
+        mode: '0644'
+
+  roles:
+    - role: docker_service
+      vars:
+        service_name: olympus
+        compose_template: olympus-compose.yml.j2
+        service_file_mode: '0600'
+        service_directories:
+          - path: data
+            mode: '0700'

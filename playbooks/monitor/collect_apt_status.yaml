@@ -1,0 +1,35 @@
+---
+- name: Collect apt upgrade status
+  hosts: vms:njord:kvasir
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Refresh package metadata
+      ansible.builtin.apt:
+        update_cache: true
+
+    - name: Simulate apt upgrade
+      ansible.builtin.command: apt-get -s upgrade
+      environment:
+        LC_ALL: C
+      register: apt_simulation
+      changed_when: false
+
+    - name: Check reboot flag
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_flag
+
+    - name: Save host snapshot on the controller
+      vars:
+        upgrades: "{{ apt_simulation.stdout_lines | select('match', '^Inst ') | list }}"
+        report:
+          upgradable: "{{ upgrades | length }}"
+          security: "{{ upgrades | select('search', '(?i)(-security|debian-security|ubuntu-esm)') | list | length }}"
+          rebootRequired: "{{ reboot_flag.stat.exists }}"
+      ansible.builtin.copy:
+        content: "{{ report | to_json }}"
+        dest: "{{ olympus_report_dir }}/{{ inventory_hostname }}.json"
+        mode: '0600'
+      delegate_to: localhost
+      become: false

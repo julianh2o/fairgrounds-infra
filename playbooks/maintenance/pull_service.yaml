@@ -1,0 +1,74 @@
+---
+- name: Pull and recreate a Compose service
+  hosts: vms:njord:kvasir
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Validate Compose identifiers
+      ansible.builtin.assert:
+        that:
+          - olympus_stack is match('^[a-zA-Z0-9][a-zA-Z0-9_-]*$')
+          - olympus_project is match('^[a-z0-9][a-z0-9_-]*$')
+          - olympus_service is match('^[a-zA-Z0-9][a-zA-Z0-9_.-]*$')
+          - olympus_digest is match('^sha256:[a-f0-9]{64}$')
+          - olympus_image_id is match('^sha256:[a-f0-9]{64}$')
+
+    - name: Read the image from the current Compose configuration
+      ansible.builtin.command:
+        argv: [docker, compose, -p, "{{ olympus_project }}", config, --format, json, "{{ olympus_service }}"]
+        chdir: "/opt/{{ olympus_stack }}"
+      register: compose_config
+      changed_when: false
+      no_log: true
+
+    - name: Check that Compose still references the confirmed image
+      ansible.builtin.assert:
+        that:
+          - (compose_config.stdout | from_json).services[olympus_service].image == olympus_image
+
+    - name: Find running instances of the service
+      ansible.builtin.command:
+        argv: [docker, compose, -p, "{{ olympus_project }}", ps, --status, running, -q, "{{ olympus_service }}"]
+        chdir: "/opt/{{ olympus_stack }}"
+      register: running_instances
+      changed_when: false
+
+    - name: Require a running service
+      ansible.builtin.assert:
+        that: running_instances.stdout_lines | length > 0
+
+    - name: Read running container image IDs
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'container', 'inspect'] + running_instances.stdout_lines }}"
+      register: running_images
+      changed_when: false
+      no_log: true
+
+    - name: Require the confirmed running image
+      ansible.builtin.assert:
+        that:
+          - (running_images.stdout | from_json | map(attribute='Image') | unique | list) == [olympus_image_id]
+        fail_msg: The running image changed. Refresh Olympus before retrying.
+
+    - name: Pull the service image
+      ansible.builtin.command:
+        argv: [docker, compose, -p, "{{ olympus_project }}", pull, "{{ olympus_service }}"]
+        chdir: "/opt/{{ olympus_stack }}"
+
+    - name: Check the pulled image digest
+      ansible.builtin.command:
+        argv: [docker, image, inspect, "{{ olympus_image }}"]
+      register: pulled_image
+      changed_when: false
+      no_log: true
+
+    - name: Require the confirmed digest before recreating
+      ansible.builtin.assert:
+        that:
+          - (pulled_image.stdout | from_json | first).RepoDigests | select('search', '@' ~ olympus_digest ~ '$') | list | length > 0
+        fail_msg: The registry digest changed. Refresh Olympus before retrying.
+
+    - name: Recreate the selected service
+      ansible.builtin.command:
+        argv: [docker, compose, -p, "{{ olympus_project }}", up, -d, --no-deps, --pull, never, "{{ olympus_service }}"]
+        chdir: "/opt/{{ olympus_stack }}"
