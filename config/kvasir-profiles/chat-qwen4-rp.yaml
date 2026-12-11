@@ -1,0 +1,29 @@
+# kvasir profile: what runs on the GPU. Schema + rules: config/kvasir-profiles/README.md
+# Same engine and model as chat-qwen4.yaml; only the tokenizer dir differs. That dir is the pack's tokenizer plus
+# files/strata-templates/qwen4-jailbreak/chat_template.jinja, built by deploy_kvasir_profiles.yaml (see SOURCE.md there).
+# Left out on purpose: --vram-reserve-mib 1600 (strata-q4-lite --serve doesn't take it; serve drops it
+# silently, so the validator refuses it).
+name: chat-qwen4-rp
+title: Qwen4 RP (jailbreak)
+about: RP only. Qwen4-35B Balanced with the jailbreak chat template (prefilled roleplay reasoning); use chat-qwen4 for agent work. No room for ComfyUI.
+strata:
+  served_name: qwen4-35b-a3b-balanced
+  exe: component:strata-q4-lite/strata-q4-lite
+  model: /opt/strata/data/models/qwen4-35b-a3b/Qwen4-35B-A3B-Balanced.strata
+  tokenizer: /opt/strata/data/packs/qwen4-35b-a3b-balanced-rp/tokenizer
+  arch: qwen4exp_q4_lite
+  args: [--ple-gguf, /opt/strata/data/models/qwen4-35b-a3b/Qwen4-35B-A3B-PLE-Q8_0.gguf,
+         --max-ctx, "196608", --kv, int8]
+  extra:
+    cwd: /opt/strata/src/terminal
+    lib_dirs: []
+    drafting: "off"
+    qwen4_mtp: /opt/strata/data/models/qwen4-35b-a3b/Qwen4-35B-A3B-MTP.strata
+    qwen4_mtp_mode: "on"
+    thinking: "on"
+    effort: high
+  memlock: unlimited      # lets the 20.3 GiB PLE table pin in RAM (handoff: up to 6% faster decode)
+comfy: off
+ollama: off
+expect:
+  vram_gib: 23.1          # nvidia-smi 23,684 of 24,564 MiB (Dec 6)

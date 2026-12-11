@@ -15,6 +15,12 @@
     kvasir_profile_seed: chat-flash  # what strata.service served before profiles existed
     strata_home: /opt/strata/src/terminal
     kvasir_profile_src: "{{ playbook_dir }}/../../config/kvasir-profiles"
+    # Strata has no chat-template flag: it reads <tokenizer dir>/chat_template.jinja. A profile that needs a
+    # different template points `tokenizer` at a copy of the pack's dir with the template swapped in.
+    strata_custom_tokenizers:
+      - from: /opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer
+        to: /opt/strata/data/packs/qwen4-35b-a3b-balanced-rp/tokenizer
+        template: ../../files/strata-templates/qwen4-jailbreak/chat_template.jinja
 
   tasks:
     - name: Install PyYAML for kvasir-profile
@@ -60,6 +66,41 @@
         owner: root
         group: root
         mode: "0644"
+
+    # before validation: the profiles that use these dirs fail the path check until they exist
+    - name: Create custom tokenizer dirs
+      file:
+        path: "{{ item.to }}"
+        state: directory
+        owner: strata
+        group: strata
+        mode: "0775"
+      loop: "{{ strata_custom_tokenizers }}"
+      loop_control:
+        label: "{{ item.to }}"
+
+    - name: Copy the pack's tokenizer files into them
+      copy:
+        src: "{{ item.0.from }}/{{ item.1 }}"
+        dest: "{{ item.0.to }}/{{ item.1 }}"
+        remote_src: yes
+        owner: strata
+        group: strata
+        mode: "0664"
+      loop: "{{ strata_custom_tokenizers | product(['merges.txt', 'token_type.json', 'tokenizer.json', 'vocab.json']) | list }}"
+      loop_control:
+        label: "{{ item.0.to }}/{{ item.1 }}"
+
+    - name: Install the custom chat templates
+      copy:
+        src: "{{ item.template }}"
+        dest: "{{ item.to }}/chat_template.jinja"
+        owner: strata
+        group: strata
+        mode: "0664"
+      loop: "{{ strata_custom_tokenizers }}"
+      loop_control:
+        label: "{{ item.to }}/chat_template.jinja"
 
     - name: Clear the staging dir
       file:

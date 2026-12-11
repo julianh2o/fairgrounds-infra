@@ -79,11 +79,11 @@ class FakeKvasir(unittest.TestCase):
 
 
 class TestRealProfiles(FakeKvasir):
-    def test_the_four_premade_profiles_validate(self):
-        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-qwen4", "render", "vision"])
+    def test_the_premade_profiles_validate(self):
+        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out.count("ok   "), 4, out)
+        self.assertEqual(out.count("ok   "), 5, out)
 
     def test_the_bad_profile_fails_loudly(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, BAD)
@@ -94,7 +94,7 @@ class TestRealProfiles(FakeKvasir):
     def test_one_bad_file_fails_the_whole_set(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL, BAD)
         self.assertEqual(rc, 1)
-        self.assertIn("1 of 5 profile(s) failed", out)
+        self.assertIn("1 of 6 profile(s) failed", out)
 
     def test_missing_files_and_engine(self):
         os.remove(self.root + "/opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer")
@@ -137,13 +137,35 @@ class TestRealProfiles(FakeKvasir):
         self.assertEqual(rc, 0)
         d = json.loads(out)
         by = {p["name"]: p for p in d["profiles"]}
-        self.assertEqual(sorted(by), ["chat-flash", "chat-qwen4", "render", "vision"])
+        self.assertEqual(sorted(by), ["chat-flash", "chat-qwen4", "chat-qwen4-rp", "render", "vision"])
         self.assertEqual(by["chat-qwen4"]["strata"]["served_name"], "qwen4-35b-a3b-balanced")
         self.assertIs(by["chat-qwen4"]["comfy"], False)
         self.assertIs(by["render"]["strata"], False)
         self.assertIsNone(by["vision"]["comfy"], "left out = left alone")
         self.assertEqual(by["vision"]["ollama"]["models"], ["qwen3-vl:8b-instruct"])
         self.assertEqual(by["chat-qwen4"]["expect"]["vram_gib"], 23.1)
+
+
+class TestCustomTemplate(FakeKvasir):
+    """chat-qwen4-rp: same engine as chat-qwen4, its own tokenizer dir (deploy_kvasir_profiles.yaml builds it)."""
+
+    TEMPLATE = os.path.join(os.path.dirname(PROFILES), "..", "files", "strata-templates", "qwen4-jailbreak", "chat_template.jinja")
+
+    def test_only_the_tokenizer_differs(self):
+        base, rp = kp.render(kp.load("chat-qwen4")), kp.render(kp.load("chat-qwen4-rp"))
+        self.assertEqual(rp["tokenizer"], "/opt/strata/data/packs/qwen4-35b-a3b-balanced-rp/tokenizer")
+        for k in set(base) | set(rp):
+            if k not in ("tokenizer", "log"):
+                self.assertEqual(base.get(k), rp.get(k), k)
+
+    def test_template_keeps_what_strata_sniffs(self):
+        # serve picks the Qwen4 dialect + output parser from the template text; losing either breaks effort and tool calls
+        with open(self.TEMPLATE, encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("Reasoning effort is set to", src)
+        self.assertIn("<tool_call>", src)
+        self.assertIn("<function=", src)
+        self.assertIn("effective_jailbreak", src)
 
 
 class TestSchema(unittest.TestCase):
