@@ -73,6 +73,14 @@ services:
       - templates/bawdy-basecamp-compose.yml.j2
       - playbooks/services/deploy_bawdy_basecamp.yaml
 
+  - name: olympus
+    playbook: playbooks/services/deploy_olympus.yaml
+    paths:
+      - templates/olympus-compose.yml.j2
+      - playbooks/services/deploy_olympus.yaml
+      - secrets/olympus.vault.yml
+      - files/olympus-github-known-hosts
+
   - name: bluebell
     playbook: playbooks/services/deploy_bluebell.yaml
     paths:

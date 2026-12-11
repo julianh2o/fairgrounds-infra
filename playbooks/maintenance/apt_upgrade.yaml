@@ -1,6 +1,6 @@
 ---
 - name: Update apt packages
-  hosts: vms
+  hosts: vms:njord:kvasir
 
   tasks:
     - name: Update and upgrade apt packages
