@@ -79,3 +79,8 @@ services:
     volumes:
       - /:/host:ro,rslave
       - /mnt/Store/Nomad:/storage
+
+networks:
+  default:
+    # NOMAD attaches the apps it starts (Kiwix etc.) to this network by this exact name
+    name: project-nomad_default
