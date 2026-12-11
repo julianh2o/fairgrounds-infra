@@ -1,5 +1,6 @@
 ---
 # access: internal (default, Fairgrounds/VPN/Tailscale) | guest (+ Bawdy Shop) | public (internet)
+# icon: optional filename in static/favicons/ for the dashboard service list and stack icons
 services:
   # ============================================================================
   # bawdyshop.space
