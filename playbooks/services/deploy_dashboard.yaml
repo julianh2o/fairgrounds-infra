@@ -34,3 +34,11 @@
         owner: root
         group: root
         mode: '0644'
+
+    - name: Copy the dashboard's own favicon + manifest
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../static/dashboard-app/"
+        dest: /opt/dashboard/www/
+        owner: root
+        group: root
+        mode: '0644'
