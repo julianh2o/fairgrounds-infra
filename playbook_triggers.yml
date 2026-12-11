@@ -171,6 +171,16 @@ services:
       - playbooks/services/deploy_kvasir_nas_mounts.yaml
       - templates/smbcredentials.j2
 
+  # VM CIFS fstab + boot-time NAS wait/retry units (all of group vms)
+  - name: nas_mounts
+    playbook: playbooks/setup/fstab.yaml
+    paths:
+      - playbooks/setup/fstab.yaml
+      - templates/nas-mounts.sh.j2
+      - templates/nas-mounts-wait.service.j2
+      - templates/nas-mounts-retry.service.j2
+      - templates/nas-mounts-retry.timer.j2
+
   - name: hindsight
     playbook: playbooks/services/deploy_hindsight.yaml
     paths:
