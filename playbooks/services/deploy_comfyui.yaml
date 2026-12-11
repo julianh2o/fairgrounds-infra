@@ -31,6 +31,7 @@
 
   vars:
     comfyui_port: 8000
+    comfyui_vram_headroom_gb: 2.5  # see templates/comfyui-run.ps1.j2
     comfyui_venv_python: 'C:\Users\Julian\Documents\ComfyUI\.venv\Scripts\python.exe'
     comfyui_install_dir: 'C:\Users\Julian\AppData\Local\Comfy-Desktop\ComfyUI-Installs\ComfyUI\ComfyUI'
     comfyui_base_directory: 'C:\Users\Julian\Documents\ComfyUI'
