@@ -5,17 +5,6 @@ services:
   # bawdyshop.space
   # ============================================================================
 
-  - name: Uneventful
-    description: Custom event scheduling application
-    url: uneventful.bawdyshop.space
-    access: public
-    type: webapp
-    group: custom
-    machine: 10.10.0.11
-    port: 2050
-    stack: uneventful
-    path: /opt/uneventful
-
   - name: Partyfoal
     description: Party and event invitations
     url: events.bawdyshop.space

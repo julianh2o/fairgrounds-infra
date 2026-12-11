@@ -55,12 +55,6 @@ services:
       - templates/immich-compose.yml.j2
       - playbooks/services/deploy_immich.yaml
 
-  - name: uneventful
-    playbook: playbooks/services/deploy_uneventful.yaml
-    paths:
-      - templates/uneventful-compose.yml.j2
-      - playbooks/services/deploy_uneventful.yaml
-
   - name: partyfoal
     playbook: playbooks/services/deploy_partyfoal.yaml
     paths:

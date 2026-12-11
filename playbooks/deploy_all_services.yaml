@@ -31,9 +31,6 @@
 - name: Deploy Immich
   import_playbook: services/deploy_immich.yaml
 
-- name: Deploy Uneventful
-  import_playbook: services/deploy_uneventful.yaml
-
 - name: Deploy Partyfoal
   import_playbook: services/deploy_partyfoal.yaml
 
