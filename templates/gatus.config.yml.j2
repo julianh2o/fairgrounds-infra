@@ -141,6 +141,28 @@ endpoints:
       - type: discord
         description: "hookery's scheduler on daphne stopped, so the watchdog for Gatus is down"
 
+{# Hindsight's /health stays healthy while its GPU embedder is dead (CUDA
+   launch failure), and then every recall and retain fails. A real recall
+   embeds the query, so it goes red on that. #}
+  - name: "Hindsight recall"
+    group: monitoring
+    url: "http://{{ hostvars['kvasir'].ansible_host }}:8888/v1/default/banks/hermes/memories/recall"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ hindsight_api_key }}"
+      Content-Type: application/json
+    body: '{"query": "Julian", "budget": "low", "max_tokens": 200}'
+    interval: 5m
+    client:
+      timeout: 30s
+    conditions:
+      - "[CONNECTED] == true"
+      - "[STATUS] == 200"
+      - "len([BODY].results) > 0"
+    alerts:
+      - type: discord
+        description: "Hindsight recall is failing (often a crashed GPU embedder) - restart the hindsight container on kvasir"
+
 {% for host in groups['vms'] + groups['linuxhosts'] + groups['truenasvms'] + groups['otherhosts'] %}
 {% if hostvars[host].exporter_port is defined %}
   - name: "{{ host }}"
