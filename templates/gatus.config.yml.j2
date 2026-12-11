@@ -1,4 +1,24 @@
 alerting:
+  ntfy:
+    url: "http://{{ hostvars['daphne'].ansible_host }}:2586"
+    topic: gatus-services
+    priority: 3
+    click: "https://gatus.julianverse.net"
+    default-alert:
+      send-on-resolved: true
+      failure-threshold: 3
+      success-threshold: 2
+    overrides:
+      - group: optional
+        topic: gatus-optional
+      - group: smoke
+        topic: gatus-smoke
+      - group: photos
+        topic: gatus-photos
+      - group: monitoring
+        topic: gatus-monitoring
+      - group: hosts
+        topic: gatus-hosts
   discord:
     webhook-url: "{{ discord_alerts_webhook_url }}"
     default-alert:
@@ -32,7 +52,10 @@ endpoints:
 {% endif %}
 {% endif %}
     alerts:
+      - type: ntfy
+{% if service.stack | default('') == 'ntfy' %}
       - type: discord
+{% endif %}
 {% endfor %}
 
   - name: "Mousehole Cookie State"
@@ -44,7 +67,7 @@ endpoints:
       - "[BODY].hasCookie == true"
       - "[BODY].lastMamContact.reached == true"
     alerts:
-      - type: discord
+      - type: ntfy
 
   - name: "Photo Sync - Julian"
     group: photos
@@ -56,7 +79,7 @@ endpoints:
       - "[STATUS] == 200"
       - "[BODY].fresh == true"
     alerts:
-      - type: discord
+      - type: ntfy
         description: "No new photos in iPhoneUploads for 5+ days - check PhotoSync on Julian's phone"
 
   - name: "Photo Sync - Briana"
@@ -69,7 +92,7 @@ endpoints:
       - "[STATUS] == 200"
       - "[BODY].fresh == true"
     alerts:
-      - type: discord
+      - type: ntfy
         description: "No new photos in briana folder for 5+ days - check PhotoSync on Briana's phone"
 
 {# An instant query only sees samples from the last ~5 minutes, so an empty
@@ -82,7 +105,7 @@ endpoints:
       - "[STATUS] == 200"
       - "len([BODY].data.result) > 0"
     alerts:
-      - type: discord
+      - type: ntfy
         description: "Prometheus has stopped storing samples"
 
 {# Every real filesystem must be writable, error-free and at least 10% free.
@@ -100,7 +123,7 @@ endpoints:
       - "[STATUS] == 200"
       - "len([BODY].data.result) == 0"
     alerts:
-      - type: discord
+      - type: ntfy
         description: "A filesystem is read-only, erroring or under 10% free - check Prometheus for which host"
 
   - name: "Hookery scheduler"
@@ -113,6 +136,8 @@ endpoints:
       - "has([BODY].schedulerAgeSeconds) == true"
       - "[BODY].schedulerAgeSeconds < 180"
     alerts:
+      - type: ntfy
+        description: "hookery's scheduler on daphne stopped, so the watchdog for Gatus is down"
       - type: discord
         description: "hookery's scheduler on daphne stopped, so the watchdog for Gatus is down"
 
@@ -127,7 +152,10 @@ endpoints:
       - "[STATUS] < 500"
       - "[RESPONSE_TIME] < 5000"
     alerts:
+      - type: ntfy
+{% if host == 'daphne' %}
       - type: discord
+{% endif %}
 {% endif %}
 {% endfor %}
 
@@ -144,5 +172,8 @@ endpoints:
     conditions:
       - "[CONNECTED] == true"
     alerts:
+      - type: ntfy
+{% if host == 'daphne' %}
       - type: discord
+{% endif %}
 {% endfor %}

@@ -213,6 +213,16 @@ services:
     stack: prometheus
     path: /opt/prometheus
 
+  - name: ntfy
+    description: Push notifications (Gatus + hookery alerts)
+    url: ntfy.julianverse.net
+    type: webapp
+    group: infrastructure
+    machine: 10.10.0.13
+    port: 2586
+    stack: ntfy
+    path: /opt/ntfy
+
   - name: Gatus
     description: Uptime monitoring and status page
     url: gatus.julianverse.net

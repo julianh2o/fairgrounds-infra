@@ -228,6 +228,13 @@ services:
       - templates/myalpr-compose.yml.j2
       - playbooks/services/deploy_myalpr.yaml
 
+  - name: ntfy
+    playbook: playbooks/services/deploy_ntfy.yaml
+    paths:
+      - templates/ntfy-compose.yml.j2
+      - templates/ntfy.server.yml.j2
+      - playbooks/services/deploy_ntfy.yaml
+
   - name: gatus
     playbook: playbooks/services/deploy_gatus.yaml
     paths:

@@ -6,8 +6,8 @@ hooks never need error-handling boilerplate and failures alert loudly.
 
 A hook may also define TASKS, a list of (cron, function) pairs. Each function
 runs in the background on its cron schedule (5 fields, UTC; *, */n, a-b, a-b/n
-and lists). A task fails by raising. ALERT_AFTER failures in a row post to the
-Discord webhook, and the first success after that posts a recovery. GET /
+and lists). A task fails by raising. ALERT_AFTER failures in a row notify
+ntfy and Discord, and the first success after that posts a recovery. GET /
 reports every task plus schedulerAgeSeconds, so an outside check can tell the
 scheduler itself is alive.
 """
@@ -22,6 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = {{ hookery_port }}
 HOOKS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hooks")
+NTFY_URL = os.environ.get("NTFY_URL", "")
 DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
 ALERT_AFTER = 3
 
@@ -100,17 +101,27 @@ def load_hooks():
 
 def notify(message):
     print(message, flush=True)
-    if not DISCORD_WEBHOOK_URL:
-        return
-    request = urllib.request.Request(
-        DISCORD_WEBHOOK_URL,
-        data=json.dumps({"content": message[:1900]}).encode(),
-        headers={"Content-Type": "application/json", "User-Agent": "hookery"},
-    )
-    try:
-        urllib.request.urlopen(request, timeout=15).close()
-    except Exception as e:
-        print("discord notify failed: %s: %s" % (type(e).__name__, e), flush=True)
+    if NTFY_URL:
+        try:
+            request = urllib.request.Request(
+                NTFY_URL,
+                data=message.encode(),
+                headers={"Content-Type": "text/plain; charset=utf-8", "User-Agent": "hookery"},
+            )
+            urllib.request.urlopen(request, timeout=15).close()
+        except Exception as e:
+            print("ntfy notify failed: %s: %s" % (type(e).__name__, e), flush=True)
+
+    if DISCORD_WEBHOOK_URL:
+        try:
+            request = urllib.request.Request(
+                DISCORD_WEBHOOK_URL,
+                data=json.dumps({"content": message[:1900]}).encode(),
+                headers={"Content-Type": "application/json", "User-Agent": "hookery"},
+            )
+            urllib.request.urlopen(request, timeout=15).close()
+        except Exception as e:
+            print("discord notify failed: %s: %s" % (type(e).__name__, e), flush=True)
 
 
 def run_task(name, task):

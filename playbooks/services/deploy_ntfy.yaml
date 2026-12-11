@@ -1,0 +1,14 @@
+---
+- name: Deploy ntfy
+  hosts: daphne
+  become: yes
+
+  roles:
+    - role: docker_service
+      vars:
+        service_name: ntfy
+        compose_template: ntfy-compose.yml.j2
+        config_files:
+          - src: ntfy.server.yml.j2
+            dest: server.yml
+        docker_compose_state: present
