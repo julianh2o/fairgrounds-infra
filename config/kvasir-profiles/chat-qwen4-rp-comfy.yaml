@@ -1,0 +1,31 @@
+# kvasir profile: what runs on the GPU. Schema + rules: config/kvasir-profiles/README.md
+# Qwen4 RP + ComfyUI on one 4090. Same as chat-qwen4-rp, but the Compact build (8 GiB expert tier, fully on the
+# card) instead of Balanced (18 GiB). Measured Dec 10 on kvasir: Qwen4 172-194 tok/s (MTP on) at 17.1 GB used;
+# with ComfyUI rendering alongside, card peaks ~21.4 GB, Qwen4 unchanged (182 tok/s). Renders vs ComfyUI alone:
+# Flux Krea + irisk2 896x1536 31 s (alone 23 s warm), Z-Image 45 s (alone 20 s).
+# Why not Balanced with --vram-budget: GiB of experts on card; 12 -> 56 tok/s (6 GB free), 6 -> 12 tok/s (12 GB free).
+# Own served name, so the broker restarts Strata when switching from chat-qwen4-rp (same name = no restart).
+name: chat-qwen4-rp-comfy
+title: Qwen4 RP + ComfyUI
+about: RP only. Qwen4 Compact (faster, a bit less smart than Balanced) with the jailbreak template, and ComfyUI running beside it for pictures. Renders ~1.3-2x slower than ComfyUI alone.
+strata:
+  served_name: qwen4-35b-a3b-compact
+  exe: component:strata-q4-lite/strata-q4-lite
+  model: /opt/strata/data/models/qwen4-35b-a3b/Qwen4-35B-A3B-Compact.strata
+  tokenizer: /opt/strata/data/packs/qwen4-35b-a3b-balanced-rp/tokenizer   # Compact's tokenizer + template are byte-identical to Balanced's
+  arch: qwen4exp_q4_lite
+  args: [--ple-gguf, /opt/strata/data/models/qwen4-35b-a3b/Qwen4-35B-A3B-PLE-Q8_0.gguf,
+         --max-ctx, "196608", --kv, int8]
+  extra:
+    cwd: /opt/strata/src/terminal
+    lib_dirs: []
+    drafting: "off"
+    qwen4_mtp: /opt/strata/data/models/qwen4-35b-a3b/Qwen4-35B-A3B-MTP.strata
+    qwen4_mtp_mode: "on"
+    thinking: "on"
+    effort: high
+  memlock: unlimited      # lets the 20.3 GiB PLE table pin in RAM (handoff: up to 6% faster decode)
+comfy: on
+ollama: off
+expect:
+  vram_gib: 21.4          # Qwen4 Compact 17.1 GB + ComfyUI rendering (nvidia-smi peak, Dec 10)
