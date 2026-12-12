@@ -171,6 +171,12 @@ services:
       - playbooks/services/deploy_kvasir_nas_mounts.yaml
       - templates/smbcredentials.j2
 
+  # VM swap files (only hosts with swap_size_gb in inventory.yaml)
+  - name: swap
+    playbook: playbooks/setup/swap.yaml
+    paths:
+      - playbooks/setup/swap.yaml
+
   # VM CIFS fstab + boot-time NAS wait/retry units (all of group vms)
   - name: nas_mounts
     playbook: playbooks/setup/fstab.yaml
