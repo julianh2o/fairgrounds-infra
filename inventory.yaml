@@ -27,6 +27,7 @@ vms:
       ansible_host: 10.10.0.14
       exporter_port: 9100
       description: Development sandbox
+      swap_size_gb: 4  # playbooks/setup/swap.yaml; OOM'd on 2026-12-12 with no swap
 linuxhosts:
   hosts:
     truenas:

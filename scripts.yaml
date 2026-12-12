@@ -85,6 +85,10 @@ scripts:
       name: Setup VM
       cmd: ansible-playbook playbooks/setup/vm.yaml
 
+    swap:
+      name: Swap file on VMs with swap_size_gb set
+      cmd: ansible-playbook playbooks/setup/swap.yaml
+
   # Monitor/diagnostics
   monitor:
     name: Monitoring and diagnostic commands
