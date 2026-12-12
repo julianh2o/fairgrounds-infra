@@ -19,6 +19,8 @@ alerting:
         topic: gatus-monitoring
       - group: hosts
         topic: gatus-hosts
+      - group: dns
+        topic: gatus-hosts
   discord:
     webhook-url: "{{ discord_alerts_webhook_url }}"
     default-alert:
@@ -198,4 +200,34 @@ endpoints:
 {% if host == 'daphne' %}
       - type: discord
 {% endif %}
+{% endfor %}
+
+{# Real DNS queries against each Pi-hole: a .fg name proves its own records are
+   loaded, a public name proves it can reach its upstreams. The web admin check
+   in services stays green on a Pi-hole that has stopped answering DNS. #}
+{% for host in groups['pihole'] %}
+  - name: "{{ host }} dns: local records"
+    group: dns
+    url: "{{ hostvars[host].ansible_host }}"
+    dns:
+      query-name: "njord.fg"
+      query-type: "A"
+    interval: 1m
+    conditions:
+      - "[DNS_RCODE] == NOERROR"
+      - "[BODY] == {{ hostvars['njord'].ansible_host }}"
+    alerts:
+      - type: ntfy
+  - name: "{{ host }} dns: upstream"
+    group: dns
+    url: "{{ hostvars[host].ansible_host }}"
+    dns:
+      query-name: "one.one.one.one"
+      query-type: "A"
+    interval: 1m
+    conditions:
+      - "[DNS_RCODE] == NOERROR"
+      - "[BODY] == any(1.1.1.1, 1.0.0.1)"
+    alerts:
+      - type: ntfy
 {% endfor %}

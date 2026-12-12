@@ -121,6 +121,7 @@ services:
       - templates/pihole.compose.yml.j2
       - templates/pihole-custom-dns.conf.j2
       - playbooks/services/deploy_pihole.yaml
+      - inventory.yaml
 
   - name: traccar
     playbook: playbooks/services/deploy_traccar.yaml
