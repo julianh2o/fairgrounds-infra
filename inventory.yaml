@@ -43,6 +43,11 @@ truenasvms:
       ansible_user: julian
       exporter_port: 9100
       description: Home Assistant
+# DNS servers: the same Pi-hole config on each, handed out together as primary + fallback
+pihole:
+  hosts:
+    europa:
+    daphne:
 otherhosts:
   hosts:
     kvasir:

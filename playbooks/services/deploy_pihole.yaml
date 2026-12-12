@@ -1,6 +1,6 @@
 ---
 - name: Deploy Pi-hole
-  hosts: europa
+  hosts: pihole
   become: true
 
   vars_files:
@@ -20,6 +20,21 @@
         regexp: "^#?DNSStubListener="
         line: "DNSStubListener=no"
       notify: Restart systemd-resolved
+
+    # With the stub listener off, a resolv.conf that points at 127.0.0.53 leaves the
+    # host with no DNS. europa's is managed by Tailscale, so only repoint the stub link.
+    - name: Check resolv.conf
+      ansible.builtin.stat:
+        path: /etc/resolv.conf
+      register: resolv_conf
+
+    - name: Point resolv.conf at systemd-resolved's upstream list
+      ansible.builtin.file:
+        src: /run/systemd/resolve/resolv.conf
+        dest: /etc/resolv.conf
+        state: link
+        force: true
+      when: resolv_conf.stat.islnk | default(false) and 'stub-resolv.conf' in resolv_conf.stat.lnk_source
 
     - name: Flush handlers to free port 53
       ansible.builtin.meta: flush_handlers

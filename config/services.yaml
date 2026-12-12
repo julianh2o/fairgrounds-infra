@@ -484,6 +484,16 @@ services:
     stack: pihole
     path: /opt/pihole
 
+  - name: Pi-hole mirror
+    description: Fallback DNS server, same config as Pi-hole
+    url: pihole2.julianverse.net
+    type: webapp
+    group: infrastructure
+    machine: 10.10.0.13
+    port: 8080
+    stack: pihole
+    path: /opt/pihole
+
   - name: Vikunja
     description: Task and project management
     url: vikunja.julianverse.net

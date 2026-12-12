@@ -14,8 +14,8 @@
   vars:
     terraform_dir: "{{ playbook_dir }}/../../terraform"
     gateway: "10.10.0.1"
-    # Pi-hole on europa first; europa itself uses upstream DNS since it hosts Pi-hole
-    dns_servers: "{{ ['1.1.1.1', '8.8.8.8'] if inventory_hostname == 'europa' else ['10.10.0.12', '1.1.1.1'] }}"
+    # Pi-hole on europa first, the daphne mirror second; the Pi-hole hosts use upstream DNS
+    dns_servers: "{{ ['1.1.1.1', '8.8.8.8'] if inventory_hostname in groups['pihole'] else ['10.10.0.12', '10.10.0.13', '1.1.1.1'] }}"
 
   tasks:
     - name: Read Terraform file for this host
