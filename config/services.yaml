@@ -312,6 +312,14 @@ services:
     stack: iris
     path: /home/julian/iris
 
+  - name: Hermes
+    description: Hermes agent dashboard (Iris's sessions, skills, cron)
+    url: hermes.julianverse.net
+    type: webapp
+    group: utilities
+    machine: 10.10.0.14
+    port: 9119
+
   # ----------------------------------------------------------------------------
   # Myflix Stack (deployed via deploy_myflix.yaml)
   # ----------------------------------------------------------------------------
