@@ -51,6 +51,7 @@ services:
     url: terraria.julianhartline.com
     type: gameserver
     optional: true
+    enabled: false  # parked: container stopped, data kept
     group: games
     machine: 10.10.0.10
     port: 7777
@@ -264,6 +265,7 @@ services:
     description: Large language model API
     url: ollama.julianverse.net
     type: api
+    enabled: false  # parked: still installed on kvasir, start it from the board's kvasir toggle
     group: ai
     machine: 10.10.0.40
     port: 11434
