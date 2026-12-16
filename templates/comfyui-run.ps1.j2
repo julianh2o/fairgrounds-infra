@@ -10,6 +10,10 @@ Start-Sleep 2
 # --vram-headroom: DynamicVRAM keeps this many GB of the card free, counting other apps via NVML
 # (Windows NVML sees WSL's Strata; plain CUDA free-memory does not). Without it, ComfyUI beside Qwen4
 # filled the card to 24.05/24.56 GB and Hindsight's CUDA context died (Dec 10).
+# Custom nodes log emoji (rgthree prints one at startup). The redirected stdio is cp1252, so that log line
+# raised UnicodeEncodeError inside the logging handler and ComfyUI exited before listening (Dec 16).
+$env:PYTHONIOENCODING = "utf-8"
+$env:PYTHONUTF8 = "1"
 $argline = 'main.py --listen 0.0.0.0 --port {{ comfyui_port }} --base-directory "{{ comfyui_base_directory }}" --extra-model-paths-config "{{ comfyui_extra_model_paths_config }}" --vram-headroom {{ comfyui_vram_headroom_gb }}'
 # Redirect via Start-Process so python gets real file handles. Piping a native exe through
 # PowerShell (*>>) in a hidden S4U task leaves stderr unflushable: tqdm's flush raises
