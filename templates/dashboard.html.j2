@@ -302,9 +302,11 @@
 
         <div class="grid">
             <!-- Web Applications Section -->
+{# enabled: false = parked (kept installed, hidden here and in Gatus) #}
+{% set live = namespace(s=[]) %}{% for s in services if s.enabled | default(true) %}{% set live.s = live.s + [s] %}{% endfor %}
 {% set group_order = ['media', 'utilities', 'infrastructure', 'custom'] %}
 {% for group_name in group_order %}
-{% set group_services = services | selectattr('type', 'equalto', 'webapp') | selectattr('group', 'equalto', group_name) | list %}
+{% set group_services = live.s | selectattr('type', 'equalto', 'webapp') | selectattr('group', 'equalto', group_name) | list %}
 {% if group_services %}
             <div class="card">
                 <h3 class="group-heading">{{ group_name }}</h3>
@@ -341,7 +343,7 @@
 {% endfor %}
                 </div>
 {% set host_ip = hostvars[host].ansible_host %}
-{% set host_services = services | selectattr('machine', 'equalto', host_ip) | list %}
+{% set host_services = live.s | selectattr('machine', 'equalto', host_ip) | list %}
 {% set stacks_on_host = host_services | selectattr('stack', 'defined') | map(attribute='stack') | unique | list %}
 {% set ns = namespace(has_content=false) %}
 {% for stack_name in stacks_on_host %}
