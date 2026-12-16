@@ -1,6 +1,6 @@
 services:
   vpn:
-    image: ghcr.io/bubuntux/nordlynx
+    image: ghcr.io/bubuntux/nordlynx:2025-11-22
     container_name: vpn
     privileged: true
     cap_add:
@@ -34,7 +34,7 @@ services:
       - net.ipv6.conf.all.disable_ipv6=1  # Recomended if using ipv4 only
     restart: "unless-stopped"
   dashboard:
-    image: halverneus/static-file-server
+    image: halverneus/static-file-server:v1.8.12
     container_name: dashboard
     network_mode: service:vpn
     depends_on:
@@ -45,7 +45,7 @@ services:
       - PORT=8082
     restart: always
   sabnzbd:
-    image: lscr.io/linuxserver/sabnzbd:latest
+    image: lscr.io/linuxserver/sabnzbd:5.2.0-ls287
     container_name: sabnzbd
     network_mode: service:vpn
     depends_on:
@@ -59,7 +59,7 @@ services:
       - /mnt/Media/downloads:/downloads
     restart: unless-stopped
   ombi:
-    image: lscr.io/linuxserver/ombi:latest
+    image: lscr.io/linuxserver/ombi:v4.53.10-ls281
     container_name: ombi
     network_mode: service:vpn
     depends_on:
@@ -72,7 +72,7 @@ services:
       - ./ombi_config:/config
     restart: always
   deluge:
-    image: lscr.io/linuxserver/deluge:latest
+    image: lscr.io/linuxserver/deluge:2.2.0-ls390
     container_name: deluge
     network_mode: service:vpn
     depends_on:
@@ -102,7 +102,7 @@ services:
       - /mnt/Media/downloads:/downloads
     restart: always
   hydra2:
-    image: lscr.io/linuxserver/nzbhydra2:latest
+    image: lscr.io/linuxserver/nzbhydra2:v9.5.0-ls120
     container_name: hydra2
     network_mode: service:vpn
     depends_on:
@@ -116,7 +116,7 @@ services:
       - /mnt/Media/downloads:/downloads
     restart: always
   jackett:
-    image: lscr.io/linuxserver/jackett:latest
+    image: lscr.io/linuxserver/jackett:v0.25.188-ls68
     container_name: jackett
     network_mode: service:vpn
     depends_on:
@@ -130,7 +130,7 @@ services:
       - /mnt/Media/downloads:/downloads
     restart: always
   sonarr:
-    image: lscr.io/linuxserver/sonarr:latest
+    image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls9
     container_name: sonarr
     network_mode: service:vpn
     depends_on:
@@ -146,7 +146,7 @@ services:
       - /mnt/Media/downloads:/downloads
     restart: always
   radarr:
-    image: lscr.io/linuxserver/radarr:latest
+    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls331
     container_name: radarr
     network_mode: service:vpn
     depends_on:
@@ -162,7 +162,7 @@ services:
       - /mnt/Media/downloads:/downloads
     restart: always
   audiobookshelf:
-    image: ghcr.io/advplyr/audiobookshelf:latest
+    image: ghcr.io/advplyr/audiobookshelf:2.39.0
     container_name: audiobookshelf
     network_mode: service:vpn
     depends_on:
@@ -176,7 +176,7 @@ services:
       - PORT=13378
     restart: unless-stopped
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest
+    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls173
     container_name: prowlarr
     network_mode: service:vpn
     depends_on:
@@ -189,7 +189,7 @@ services:
       - ./prowlarr:/config
     restart: unless-stopped
   readarr-nonfiction-audiobooks:
-    image: ghcr.io/pennydreadful/bookshelf:hardcover-v0.4.20.119
+    image: ghcr.io/pennydreadful/bookshelf:hardcover-v0.4.21.182
     container_name: readarr-nonfiction-audiobooks
     network_mode: service:vpn
     depends_on:
@@ -205,7 +205,7 @@ services:
       - /mnt/Media/library/books/nonfiction_audio:/books
     restart: unless-stopped
   readarr-fiction-audiobooks:
-    image: ghcr.io/pennydreadful/bookshelf:hardcover-v0.4.20.119
+    image: ghcr.io/pennydreadful/bookshelf:hardcover-v0.4.21.182
     container_name: readarr-fiction-audiobooks
     network_mode: service:vpn
     depends_on:
@@ -221,7 +221,7 @@ services:
       - /mnt/Media/library/books/fiction_audio:/books
     restart: unless-stopped
   readarr-fiction-books:
-    image: ghcr.io/pennydreadful/bookshelf:hardcover-v0.4.20.119
+    image: ghcr.io/pennydreadful/bookshelf:hardcover-v0.4.21.182
     container_name: readarr-fiction-books
     network_mode: service:vpn
     depends_on:
@@ -237,7 +237,7 @@ services:
       - /mnt/Media/library/books/fiction_text:/books
     restart: unless-stopped
   readarr-nonfiction-books:
-    image: ghcr.io/pennydreadful/bookshelf:hardcover-v0.4.20.119
+    image: ghcr.io/pennydreadful/bookshelf:hardcover-v0.4.21.182
     container_name: readarr-nonfiction-books
     network_mode: service:vpn
     depends_on:
@@ -253,7 +253,7 @@ services:
       - /mnt/Media/library/books/nonfiction_text:/books
     restart: unless-stopped
   mousehole:
-    image: tmmrtn/mousehole:latest
+    image: tmmrtn/mousehole:0.6.0
     container_name: mousehole
     network_mode: service:vpn
     depends_on:
@@ -269,7 +269,7 @@ services:
     depends_on:
       rreading-glasses-db:
         condition: service_started
-    image: blampe/rreading-glasses:hardcover
+    image: blampe/rreading-glasses:hardcover@sha256:3f017a51d9007b715303a20f481c822e4df66485fc9e5f57f6fdf1de840dc02f
     pull_policy: always
     container_name: rreading-glasses
     hostname: rreading-glasses
@@ -285,7 +285,7 @@ services:
     ports:
       - "8788:8788"
   rreading-glasses-db:
-    image: postgres:17
+    image: postgres:17.12
     container_name: rreading-glasses-db
     hostname: rreading-glasses-db
     restart: unless-stopped
@@ -298,7 +298,7 @@ services:
     volumes:
       - ./rreading_glasses_data:/var/lib/postgresql/data
   tautulli:
-    image: ghcr.io/tautulli/tautulli
+    image: ghcr.io/tautulli/tautulli:v2.19.2
     container_name: tautulli
     network_mode: service:vpn
     depends_on:
