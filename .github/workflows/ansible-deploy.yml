@@ -9,6 +9,9 @@ on:
       - 'templates/**'
       - 'config/**'
       - 'playbook_triggers.yml'
+      - 'secrets/**'
+      - 'files/**'
+      - 'inventory.yaml'
       - '.github/workflows/ansible-deploy.yml'
       - '.github/scripts/compute_matrix.py'
 
