@@ -22,18 +22,36 @@ jobs:
   detect-changes:
     name: Determine Playbooks to Deploy
     runs-on: ubuntu-latest
-    if: ${{ !contains(github.event.head_commit.message, 'SKIP') }}
     outputs:
       matrix: ${{ steps.compute.outputs.matrix }}
       has_deploys: ${{ steps.compute.outputs.has_deploys }}
 
     steps:
+      # Opt-out: a commit whose subject (= the PR title on a squash merge) STARTS with
+      # uppercase "SKIP" deploys nothing. Checked in bash because GitHub's contains() and
+      # startsWith() are case-insensitive: the old contains(message, 'SKIP') also matched
+      # "skips" anywhere in a commit body and silently dropped a real deploy (#104).
+      - name: Check for SKIP prefix
+        id: skip
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          subject="${COMMIT_MESSAGE%%$'\n'*}"
+          if [[ "$subject" == SKIP* ]]; then
+            echo "Commit subject starts with SKIP, not deploying: $subject"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout repository
+        if: steps.skip.outputs.skip != 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 0  # Full history for accurate change detection
 
       - name: Get changed files
+        if: steps.skip.outputs.skip != 'true'
         id: changed
         uses: tj-actions/changed-files@v45
         with:
@@ -43,6 +61,7 @@ jobs:
           escape_json: false
 
       - name: Compute deploy matrix
+        if: steps.skip.outputs.skip != 'true'
         id: compute
         env:
           CHANGED_FILES: ${{ steps.changed.outputs.all_changed_files }}
