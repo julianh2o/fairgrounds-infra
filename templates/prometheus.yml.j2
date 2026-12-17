@@ -6,3 +6,10 @@ services:
     restart: always
     volumes:
       - ./config.yml:/etc/prometheus/prometheus.yml
+      # Named, so `docker compose up` after a deploy reuses it. Without this every
+      # deploy recreated the container on a fresh anonymous volume and lost all history.
+      - prometheus-data:/prometheus
+
+volumes:
+  prometheus-data:
+    name: prometheus-data
