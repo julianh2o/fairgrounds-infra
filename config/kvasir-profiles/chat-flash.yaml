@@ -22,6 +22,10 @@ strata:
     cwd: /opt/strata/src
     lib_dirs: [/usr/local/cuda-13.0/bin, /usr/local/cuda-13.0/lib64]
     env: {STRATA_HC_Q8: "1", STRATA_ROUTE_TAIL_SKIP: "0"}
+    # Guards against flash-next's thinking loops (Strata docs/DETAILS.md "Config keys"):
+    # restart once when reasoning repeats whole passages; close thinking once when a reply ends inside it.
+    reasoning_loop_recovery: recover
+    reasoning_close_retry: true
     vision:
       exe: /opt/strata/src/terminal/engine/strata-vision
       mmproj: /opt/strata/data/models/mmproj-Qwen3.8-Flash-Next-BF16.gguf
