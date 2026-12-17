@@ -45,11 +45,15 @@ endpoints:
     conditions:
       - "[CONNECTED] == true"
 {% else %}
-    url: "{{ service.protocol | default('https') }}://{{ service.url }}"
+    url: "{{ service.protocol | default('https') }}://{{ service.url }}{{ service.health_path | default('') }}"
     interval: 1m
     conditions:
       - "[CONNECTED] == true"
+{% if service.health_path is defined %}
+      - "[STATUS] == 200"
+{% else %}
       - "[STATUS] < 500"
+{% endif %}
 {% if service.tls_skip_verify | default(false) %}
     client:
       insecure: true

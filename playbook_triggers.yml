@@ -147,6 +147,13 @@ services:
       - templates/nomad-compose.yml.j2
       - playbooks/services/deploy_nomad.yaml
 
+  - name: speech
+    playbook: playbooks/services/deploy_speech.yaml
+    paths:
+      - templates/speech-compose.yml.j2
+      - templates/speech-guard.py.j2
+      - playbooks/services/deploy_speech.yaml
+
   - name: comfyui
     playbook: playbooks/services/deploy_comfyui.yaml
     paths:

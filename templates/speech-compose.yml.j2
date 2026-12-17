@@ -1,0 +1,95 @@
+name: speech
+
+services:
+  # STT: OpenAI-compatible /v1/audio/transcriptions on :8000. The guard keeps the
+  # STT model loaded (TTL -1 = never unload) and re-loads it after a restart.
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:0.9.0-rc.3-cuda-12.6.3
+    container_name: speaches
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - STT_MODEL_TTL=-1
+      - WHISPER__INFERENCE_DEVICE=cuda
+      - WHISPER__COMPUTE_TYPE=int8_float16
+      # Downloaded at start; parakeet is the bench's A/B candidate
+      - 'PRELOAD_MODELS=["{{ speech_stt_model }}", "istupakov/parakeet-tdt-0.6b-v3-onnx"]'
+      - ENABLE_UI=false
+      - LOG_LEVEL=info
+    volumes:
+      - /opt/speech/speaches-cache:/home/ubuntu/.cache/huggingface/hub
+    mem_limit: 2g
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 600s
+
+  # TTS: Chatterbox (Turbo by default). Not published; speech-guard fronts it on :8004.
+  chatterbox:
+    image: ghcr.io/devnen/chatterbox-tts-server:sha-915ae28-nvidia
+    container_name: chatterbox
+    restart: unless-stopped
+    environment:
+      # Turing (sm_75) has no bf16: keep T3 in fp32
+      - TTS_BF16=off
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    volumes:
+      - /opt/speech/chatterbox-cache:/app/hf_cache
+      # Custom reference clips for later (voice = clip file name)
+      - /opt/speech/voices:/app/reference_audio
+    mem_limit: 4g
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/api/model-info', timeout=10)"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 600s
+
+  # Proxies :8004 to Chatterbox, loads/unloads its model by ceto's MemAvailable
+  # (resident <-> on-demand), keeps the STT model loaded, pushes switches to ntfy.
+  guard:
+    image: python:3.12-alpine
+    container_name: speech-guard
+    restart: unless-stopped
+    command: ["python", "-u", "/app/speech_guard.py"]
+    ports:
+      - "8004:8004"
+    environment:
+      CHATTERBOX_URL: "http://chatterbox:8004"
+      SPEACHES_URL: "http://speaches:8000"
+      STT_MODEL: "{{ speech_stt_model }}"
+      NTFY_URL: "http://{{ hostvars['daphne'].ansible_host }}:2586/speech"
+      ONDEMAND_BELOW_MB: "1024"
+      RESIDENT_ABOVE_MB: "1536"
+      IDLE_UNLOAD_S: "120"
+      TICK_S: "30"
+    volumes:
+      - ./speech_guard.py:/app/speech_guard.py:ro
+      - /opt/speech/guard:/state
+    mem_limit: 64m
+    depends_on:
+      - chatterbox
+      - speaches
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/guard/status', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3

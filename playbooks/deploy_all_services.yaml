@@ -128,6 +128,9 @@
 - name: Deploy Project NOMAD
   import_playbook: services/deploy_nomad.yaml
 
+- name: Deploy speech (STT + TTS)
+  import_playbook: services/deploy_speech.yaml
+
 - name: Deploy Olympus
   import_playbook: services/deploy_olympus.yaml
 

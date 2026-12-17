@@ -1,0 +1,63 @@
+---
+# Speech stack on ceto's RTX 2070 SUPER: Speaches (STT, :8000) + Chatterbox (TTS) behind
+# speech-guard (:8004). The pre_tasks register the nvidia runtime with Docker; if that
+# changes daemon.json, Docker restarts once and every container on ceto (Immich, NOMAD)
+# bounces for about a minute.
+- name: Deploy speech (STT + TTS)
+  hosts: ceto
+  become: yes
+
+  vars:
+    # Speaches model id the guard keeps loaded; swap for the bench winner
+    speech_stt_model: deepdml/faster-whisper-large-v3-turbo-ct2
+    speech_cuda_smoke_image: nvidia/cuda:12.6.3-base-ubuntu24.04
+
+  pre_tasks:
+    - name: Check nvidia-container-toolkit is installed
+      ansible.builtin.command: nvidia-ctk --version
+      check_mode: false
+      changed_when: false
+
+    - name: Read daemon.json before
+      ansible.builtin.stat:
+        path: /etc/docker/daemon.json
+      register: speech_daemon_before
+
+    - name: Register the nvidia runtime with Docker
+      ansible.builtin.command: nvidia-ctk runtime configure --runtime=docker
+      changed_when: false
+
+    - name: Read daemon.json after
+      ansible.builtin.stat:
+        path: /etc/docker/daemon.json
+      register: speech_daemon_after
+
+    - name: Restart Docker because daemon.json changed (Immich and NOMAD bounce)
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
+      when: speech_daemon_before.stat.checksum | default('') != speech_daemon_after.stat.checksum | default('')
+
+    - name: Check a container can see the GPU
+      ansible.builtin.command: "docker run --rm --gpus all {{ speech_cuda_smoke_image }} nvidia-smi -L"
+      register: speech_gpu_smoke
+      changed_when: false
+      failed_when: speech_gpu_smoke.rc != 0 or 'GPU 0' not in speech_gpu_smoke.stdout
+
+  roles:
+    - role: docker_service
+      vars:
+        service_name: speech
+        compose_template: speech-compose.yml.j2
+        service_directories:
+          # speaches runs as uid 1000
+          - path: speaches-cache
+            mode: "0777"
+          - chatterbox-cache
+          - voices
+          - guard
+          - samples
+        config_files:
+          - src: speech-guard.py.j2
+            dest: speech_guard.py
+        docker_compose_state: present
