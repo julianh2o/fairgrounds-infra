@@ -1,25 +1,42 @@
 services:
-  rclone:
-    image: 'rclone/rclone:latest'
-    restart: unless-stopped
-    profiles: ["donotstart"]
-    command: sync /data Backblaze:julianh2o-photos/ -v
-    volumes:
-      - ./rclone:/config/rclone
-      - /mnt/Photos/:/data
+  # Daily off-site sync to B2. b2-backup.sh pushes every result to Gatus (group "backups"),
+  # which alerts on a failed run or when no result arrives within the heartbeat window.
+  # No --fast-list: it holds the whole bucket listing in RAM (~340k objects in photos).
   sync-photos:
-    image: olivierdalang/rclone-cron:latest
+    image: rclone/rclone:1.76.1
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/b2-backup.sh"]
     environment:
-      - CRON_SCHEDULE=0 * * * *
-      - COMMAND=rclone sync -v --fast-list /data Backblaze:julianh2o-photos/
+      - TZ=America/Los_Angeles
+      - JOB=photos
+      - SRC=/data
+      - DEST=Backblaze:julianh2o-photos/
+      - RUN_AT=01:00
+      - GATUS_URL=http://{{ hostvars['europa'].ansible_host }}:8088
+      - GATUS_KEY=backups_b2-photos
+      - GATUS_TOKEN={{ gatus_push_token }}
+    mem_limit: 768m
     volumes:
-      - /mnt/Photos:/data
-      - ./rclone.conf:/root/.config/rclone/rclone.conf
+      - /mnt/Photos:/data:ro
+      - ./rclone.conf:/config/rclone/rclone.conf:ro
+      - ./b2-backup.sh:/b2-backup.sh:ro
+      - ./logs:/logs
   sync-store:
-    image: olivierdalang/rclone-cron:latest
+    image: rclone/rclone:1.76.1
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/b2-backup.sh"]
     environment:
-      - CRON_SCHEDULE=0 * * * *
-      - COMMAND=rclone sync -v --fast-list /data Backblaze:julianh2o-store/
+      - TZ=America/Los_Angeles
+      - JOB=store
+      - SRC=/data
+      - DEST=Backblaze:julianh2o-store/
+      - RUN_AT=03:00
+      - GATUS_URL=http://{{ hostvars['europa'].ansible_host }}:8088
+      - GATUS_KEY=backups_b2-store
+      - GATUS_TOKEN={{ gatus_push_token }}
+    mem_limit: 768m
     volumes:
-      - /mnt/Store:/data
-      - ./rclone.conf:/root/.config/rclone/rclone.conf
+      - /mnt/Store:/data:ro
+      - ./rclone.conf:/config/rclone/rclone.conf:ro
+      - ./b2-backup.sh:/b2-backup.sh:ro
+      - ./logs:/logs

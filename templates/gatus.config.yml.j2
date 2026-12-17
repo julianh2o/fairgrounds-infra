@@ -21,6 +21,8 @@ alerting:
         topic: gatus-hosts
       - group: dns
         topic: gatus-hosts
+      - group: backups
+        topic: gatus-backups
   discord:
     webhook-url: "{{ discord_alerts_webhook_url }}"
     default-alert:
@@ -230,4 +232,25 @@ endpoints:
       - "[BODY] == any(1.1.1.1, 1.0.0.1)"
     alerts:
       - type: ntfy
+{% endfor %}
+
+{# Push-based: metis's b2-backup.sh POSTs each daily sync result. A failed sync goes red
+   on its push; a dead container, unmounted share or hung sync goes red when the heartbeat
+   lapses. Both containers died silently on Nov 3 2026 and nothing noticed for 6 weeks.
+   The key Gatus derives is <group>_<name>: backups_b2-photos / backups_b2-store. #}
+external-endpoints:
+{% for job in ['photos', 'store'] %}
+  - name: "b2-{{ job }}"
+    group: backups
+    token: "{{ gatus_push_token }}"
+    heartbeat:
+      interval: 36h
+    alerts:
+      - type: ntfy
+        failure-threshold: 1
+        success-threshold: 1
+      - type: discord
+        failure-threshold: 1
+        success-threshold: 1
+        description: "Off-site B2 backup of {{ job | capitalize }} failed or stopped reporting - check the rclone-to-backblaze containers and /opt/rclone-to-backblaze/logs on metis"
 {% endfor %}
