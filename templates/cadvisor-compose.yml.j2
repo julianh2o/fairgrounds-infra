@@ -6,8 +6,10 @@ services:
     privileged: true
     # cAdvisor grew to ~750 MB on daphne. GOMEMLIMIT makes Go GC harder before the hard cap kicks in.
     # 320m was too tight: at the cap the kernel evicts cAdvisor's page cache and it re-reads it from disk nonstop.
+    # So keep the roomy hard cap and squeeze the Go heap instead: it sat near ~300 MB on ceto/metis/daphne
+    # with a 200MiB GOMEMLIMIT, while a fresh start needs ~20 MB of heap.
     environment:
-      - GOMEMLIMIT=200MiB
+      - GOMEMLIMIT=64MiB
     mem_limit: 512m
     devices:
       - /dev/kmsg
@@ -22,6 +24,9 @@ services:
     command:
       - --docker_only=true
       - --housekeeping_interval=30s
+      - --storage_duration=1m
+      - --event_storage_event_limit=default=0
+      - --event_storage_age_limit=default=0
       - --store_container_labels=false
       - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
       - --disable_metrics=advtcp,disk,cpu_topology,cpuset,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp
