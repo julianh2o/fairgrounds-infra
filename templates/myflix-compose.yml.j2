@@ -14,7 +14,6 @@ services:
       - 9898:8082 #dashboard
       - 20630:20630 #sabnzbd
       - 0.0.0.0:3579:3579 #ombi
-      - 8112:8112 #deluge
       - 3211:3211 #qbittorrent
       - 40142:40142 #qbittorrent
       - 40142:40142/udp #qbittorrent
@@ -70,20 +69,6 @@ services:
       - TZ=America/Los_Angeles
     volumes:
       - ./ombi_config:/config
-    restart: always
-  deluge:
-    image: lscr.io/linuxserver/deluge:2.2.0-ls390
-    container_name: deluge
-    network_mode: service:vpn
-    depends_on:
-      - vpn
-    environment:
-      - PUID=0
-      - PGID=0
-      - TZ=America/Los_Angeles
-    volumes:
-      - ./deluge_config:/config
-      - /mnt/Media/downloads:/downloads
     restart: always
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:5.1.4-r3-ls453
