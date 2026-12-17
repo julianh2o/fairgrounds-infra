@@ -178,6 +178,12 @@ services:
     paths:
       - playbooks/setup/swap.yaml
 
+  # njord GPU passthrough host config (takes effect at the next njord reboot)
+  - name: gpu_passthrough
+    playbook: playbooks/setup/gpu_passthrough.yaml
+    paths:
+      - playbooks/setup/gpu_passthrough.yaml
+
   # VM CIFS fstab + boot-time NAS wait/retry units (all of group vms)
   - name: nas_mounts
     playbook: playbooks/setup/fstab.yaml

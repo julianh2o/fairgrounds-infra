@@ -1,0 +1,140 @@
+---
+# Host side of the RTX 2070 SUPER passthrough to ceto (njord, Proxmox).
+# The card (0b:00, alone in IOMMU group 15) is njord's ONLY GPU and its boot VGA,
+# so after this + a reboot njord has no local console: SSH / web UI only.
+#
+# What it does (all of it takes effect at the next njord reboot):
+#   - kernel cmdline: iommu=pt, and initcall_blacklist=sysfb_init so the boot
+#     framebuffer (simpledrm) never claims the card
+#   - vfio-pci claims all 4 functions (VGA, HDMI audio, USB-C xHCI, UCSI) by ID,
+#     from the initramfs, ahead of the host drivers (softdeps). xhci_pci and
+#     snd_hda_intel are NOT blacklisted: njord's own USB/audio need them.
+#   - blacklists the NVIDIA host drivers (nouveau, nova_core/nova_drm on kernel 7,
+#     nvidiafb, i2c_nvidia_gpu)
+#   - creates the Proxmox PCI mapping gpu-nvidia that Terraform attaches to ceto
+#
+# The Oct 2026 reinstall wiped the January hand-made version of this; keeping it
+# here means a reinstall can't lose it again. The January attempt most likely
+# failed on BIOS 3.24 (AGESA 1.0.0.1 broke NVIDIA passthrough); njord runs P3.70.
+#
+# Run: ./run setup gpu_passthrough   then reboot njord when it says so.
+# Undo: gpu_passthrough_enabled=false, run, reboot.
+- name: GPU passthrough host config (njord)
+  hosts: njord
+  become: yes
+
+  vars:
+    gpu_passthrough_enabled: true
+    gpu_pci_path: "0000:0b:00"
+    gpu_pci_ids: [ "10de:1e84", "10de:10f8", "10de:1ad8", "10de:1ad9" ]
+    gpu_mapping_id: gpu-nvidia
+    gpu_mapping_map: "node=njord,path={{ gpu_pci_path }},id=10de:1e84,iommugroup=15,subsystem-id=3842:3173"
+    gpu_cmdline: "quiet iommu=pt initcall_blacklist=sysfb_init"
+    gpu_state: "{{ 'present' if gpu_passthrough_enabled else 'absent' }}"
+
+  tasks:
+    - name: Check the card is where we expect it
+      ansible.builtin.shell: "lspci -n -s {{ gpu_pci_path }} | awk '{print $3}' | sort | paste -sd,"
+      register: gpu_ids_found
+      check_mode: false
+      changed_when: false
+      failed_when: gpu_ids_found.stdout != (gpu_pci_ids | sort | join(','))
+
+    - name: Kernel command line
+      ansible.builtin.lineinfile:
+        path: /etc/default/grub
+        regexp: '^GRUB_CMDLINE_LINUX_DEFAULT='
+        line: 'GRUB_CMDLINE_LINUX_DEFAULT="{{ gpu_cmdline if gpu_passthrough_enabled else ''quiet'' }}"'
+      notify: update grub
+
+    - name: vfio-pci options and load order
+      ansible.builtin.copy:
+        dest: /etc/modprobe.d/vfio.conf
+        mode: "0644"
+        content: |
+          # Managed by fairgrounds-infra playbooks/setup/gpu_passthrough.yaml
+          options vfio-pci ids={{ gpu_pci_ids | join(',') }} disable_vga=1
+          # Bind vfio-pci before any host driver can claim one of the card's functions
+          softdep nouveau pre: vfio-pci
+          softdep nova_core pre: vfio-pci
+          softdep xhci_pci pre: vfio-pci
+          softdep snd_hda_intel pre: vfio-pci
+          softdep i2c_nvidia_gpu pre: vfio-pci
+          softdep drm pre: vfio-pci
+      when: gpu_passthrough_enabled
+      notify: update initramfs
+
+    - name: Blacklist the NVIDIA host drivers
+      ansible.builtin.copy:
+        dest: /etc/modprobe.d/blacklist-nvidia-host.conf
+        mode: "0644"
+        content: |
+          # Managed by fairgrounds-infra playbooks/setup/gpu_passthrough.yaml
+          # The 2070 SUPER belongs to ceto; the host must never touch it.
+          blacklist nouveau
+          blacklist nova_core
+          blacklist nova_drm
+          blacklist nvidiafb
+          blacklist i2c_nvidia_gpu
+          # NVIDIA guests poke MSRs KVM doesn't emulate
+          options kvm ignore_msrs=1 report_ignored_msrs=0
+      when: gpu_passthrough_enabled
+      notify: update initramfs
+
+    - name: Remove the modprobe files when disabled
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: [ /etc/modprobe.d/vfio.conf, /etc/modprobe.d/blacklist-nvidia-host.conf ]
+      when: not gpu_passthrough_enabled
+      notify: update initramfs
+
+    - name: vfio modules in the initramfs (so they load before xhci_pci etc.)
+      ansible.builtin.lineinfile:
+        path: /etc/initramfs-tools/modules
+        line: "{{ item }}"
+        state: "{{ gpu_state }}"
+      loop: [ vfio, vfio_iommu_type1, vfio_pci ]
+      notify: update initramfs
+
+    - name: vfio modules at boot
+      ansible.builtin.copy:
+        dest: /etc/modules-load.d/vfio.conf
+        mode: "0644"
+        content: "vfio\nvfio_iommu_type1\nvfio_pci\n"
+      when: gpu_passthrough_enabled
+
+    - name: Look up the Proxmox PCI mapping
+      ansible.builtin.command: "pvesh get /cluster/mapping/pci/{{ gpu_mapping_id }} --output-format json"
+      register: gpu_mapping
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Create the Proxmox PCI mapping
+      ansible.builtin.command: >-
+        pvesh create /cluster/mapping/pci --id {{ gpu_mapping_id }}
+        --map {{ gpu_mapping_map }}
+        --description "RTX 2070 SUPER (all 4 functions) for ceto"
+      when: gpu_passthrough_enabled and gpu_mapping.rc != 0
+
+    - name: Update the Proxmox PCI mapping if it drifted
+      ansible.builtin.command: >-
+        pvesh set /cluster/mapping/pci/{{ gpu_mapping_id }} --map {{ gpu_mapping_map }}
+      when:
+        - gpu_passthrough_enabled
+        - gpu_mapping.rc == 0
+        - (gpu_mapping_map.split(',') | sort) != ((gpu_mapping.stdout | from_json)['map'] | first | split(',') | sort)
+
+  handlers:
+    - name: update grub
+      ansible.builtin.command: update-grub
+      notify: reboot needed
+
+    - name: update initramfs
+      ansible.builtin.command: update-initramfs -u -k all
+      notify: reboot needed
+
+    - name: reboot needed
+      ansible.builtin.debug:
+        msg: "njord needs a reboot for the GPU passthrough config to take effect (it does NOT reboot on its own)."
