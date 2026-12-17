@@ -11,6 +11,7 @@ vms:
       ansible_host: 10.10.0.10
       exporter_port: 9100
       description: GPU-enabled workhorse for compute-intensive tasks
+      swap_size_gb: 4  # cushion inside the guest; ceto's RAM is pinned on njord once the GPU is passed through
     metis:
       ansible_host: 10.10.0.11
       exporter_port: 9100
@@ -27,6 +28,7 @@ vms:
       ansible_host: 10.10.0.14
       exporter_port: 9100
       description: Development sandbox
+      swap_size_gb: 4  # playbooks/setup/swap.yaml; OOM'd on 2026-12-12 with no swap
 linuxhosts:
   hosts:
     truenas:

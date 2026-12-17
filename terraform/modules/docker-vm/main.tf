@@ -113,6 +113,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     ignore_changes = [
       cdrom,
       initialization[0].user_account,
+      initialization[0].user_data_file_id, # cloud-init only matters at creation; metis was rebuilt without cicustom
     ]
   }
 }

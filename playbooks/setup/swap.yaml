@@ -1,0 +1,74 @@
+---
+# Swap file for VMs that set `swap_size_gb` in inventory.yaml (hosts without it are skipped).
+# Why: arethusa (8 GB, no swap) hit the OOM killer on 2026-12-12 when a big `yarn typecheck`
+# ran next to the Hermes gateway; the gateway stalled ~6 min and dropped its clients.
+# Swap here is a cushion, not extra RAM: swappiness 10 keeps it unused until RAM runs out.
+#
+# Run: ./run setup swap            (all VMs with swap_size_gb)
+#      ./run setup swap --limit arethusa
+- name: Configure swap file
+  hosts: vms
+  become: yes
+
+  vars:
+    swap_file: /swapfile
+    swap_swappiness: 10
+
+  tasks:
+    - name: Skip hosts without swap_size_gb
+      ansible.builtin.meta: end_host
+      when: swap_size_gb is not defined or (swap_size_gb | int) <= 0
+
+    - name: Check existing swap file size
+      ansible.builtin.stat:
+        path: "{{ swap_file }}"
+      register: swap_stat
+
+    - name: Turn off the old swap file before resizing
+      ansible.builtin.command: "swapoff {{ swap_file }}"
+      when:
+        - swap_stat.stat.exists
+        - swap_stat.stat.size != (swap_size_gb | int) * 1024 * 1024 * 1024
+      failed_when: false
+      changed_when: true
+
+    - name: Create the swap file
+      ansible.builtin.command: "fallocate -l {{ swap_size_gb | int }}G {{ swap_file }}"
+      when: not swap_stat.stat.exists or swap_stat.stat.size != (swap_size_gb | int) * 1024 * 1024 * 1024
+      register: swap_created
+
+    - name: Lock down swap file permissions
+      ansible.builtin.file:
+        path: "{{ swap_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Format the swap file
+      ansible.builtin.command: "mkswap {{ swap_file }}"
+      when: swap_created is changed
+
+    - name: Check active swap
+      ansible.builtin.command: swapon --show=NAME --noheadings
+      register: swap_active
+      changed_when: false
+
+    - name: Turn on the swap file
+      ansible.builtin.command: "swapon {{ swap_file }}"
+      when: swap_file not in swap_active.stdout_lines
+
+    - name: Keep swap across reboots
+      ansible.posix.mount:
+        src: "{{ swap_file }}"
+        path: none
+        fstype: swap
+        opts: sw
+        state: present
+
+    - name: Only swap when RAM runs out
+      ansible.posix.sysctl:
+        name: vm.swappiness
+        value: "{{ swap_swappiness }}"
+        sysctl_file: /etc/sysctl.d/99-swappiness.conf
+        state: present
+        reload: yes
