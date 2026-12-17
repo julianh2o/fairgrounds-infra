@@ -326,16 +326,6 @@ services:
   # Myflix Stack (deployed via deploy_myflix.yaml)
   # ----------------------------------------------------------------------------
 
-  - name: Deluge
-    description: BitTorrent client
-    url: deluge.julianverse.net
-    type: webapp
-    group: media
-    machine: 10.10.0.11
-    port: 8112
-    stack: myflix
-    path: /opt/myflix
-
   - name: Jackett
     description: Torrent indexer proxy
     url: jackett.julianverse.net

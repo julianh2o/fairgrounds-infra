@@ -47,6 +47,17 @@ services:
     image: mysql:8.0
     container_name: nomad_mysql
     restart: unless-stopped
+    # NOMAD's DB is tiny and rarely hit. MySQL 8 defaults (performance_schema, 128M buffer pool)
+    # held ~510 MB idle; these keep it well under the cap.
+    command:
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=32M
+      - --innodb-log-buffer-size=8M
+      - --key-buffer-size=8M
+      - --max-connections=30
+      - --table-open-cache=256
+      - --skip-name-resolve
+    mem_limit: 256m
     environment:
       - MYSQL_ROOT_PASSWORD={{ nomad_mysql_root_password }}
       - MYSQL_DATABASE=nomad
