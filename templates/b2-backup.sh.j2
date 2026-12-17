@@ -1,0 +1,58 @@
+#!/bin/sh
+# Off-site backup: rclone sync of one NAS share to its B2 bucket, once a day.
+# Every run (success or failure) is pushed to a Gatus external endpoint, and Gatus alerts
+# when a run fails or when no result arrives within its heartbeat window, so a dead
+# container or a hung sync can't go unnoticed again (it did for 6 weeks, Nov-Dec 2026).
+#
+# Env: JOB (name), SRC, DEST, RUN_AT (HH:MM local), GATUS_URL, GATUS_KEY, GATUS_TOKEN
+set -u
+
+push() {  # push <true|false> <error text> <duration seconds>
+  err=$(printf '%s' "$2" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-200)
+  if ! wget -q -O /dev/null --header "Authorization: Bearer ${GATUS_TOKEN}" --post-data '' \
+      "${GATUS_URL}/api/v1/endpoints/${GATUS_KEY}/external?success=$1&error=${err}&duration=${3}s"; then
+    echo "b2-backup[$JOB]: could not push the result to Gatus at ${GATUS_URL}" >&2
+  fi
+}
+
+run() {
+  start=$(date +%s)
+  log="/logs/${JOB}-$(date +%Y%m%d-%H%M).log"
+  echo "b2-backup[$JOB]: sync $SRC -> $DEST starting $(date -Iseconds), log $log"
+  # An unmounted share is an empty (locked) dir on the host. Syncing it would delete the bucket.
+  if [ -z "$(ls -A "$SRC" 2>/dev/null | head -1)" ]; then
+    echo "b2-backup[$JOB]: $SRC is empty (share not mounted?), skipping" >&2
+    push false "source_is_empty_share_not_mounted" 0
+    return
+  fi
+  rclone sync "$SRC" "$DEST" --transfers 8 --checkers 16 \
+    --retries 3 --low-level-retries 10 --stats 15m --stats-one-line -v --log-file "$log"
+  rc=$?
+  dur=$(( $(date +%s) - start ))
+  errs=$(grep -cE ' (ERROR|CRITICAL|NOTICE: Failed)' "$log" 2>/dev/null)
+  if [ "$rc" -eq 0 ]; then
+    push true "" "$dur"
+  else
+    push false "rclone_exit_${rc}_with_${errs:-?}_error_lines_see_${log}" "$dur"
+  fi
+  echo "b2-backup[$JOB]: done rc=$rc error_lines=${errs:-?} in ${dur}s"
+  find /logs -name "${JOB}-*.log" -mtime +30 -delete 2>/dev/null
+}
+
+seconds_until() {  # seconds until the next HH:MM local time
+  now=$(date +%s)
+  target=$(date -d "$(date +%Y-%m-%d) $1:00" +%s)
+  [ "$target" -le "$now" ] && target=$((target + 86400))
+  echo $((target - now))
+}
+
+# Daily at RUN_AT (staggered per job so photos and store don't run at once on metis).
+# A sync that runs past RUN_AT just pushes the next run back; runs never overlap.
+# RUN_NOW=1 runs once immediately first (manual catch-up).
+[ "${RUN_NOW:-0}" = 1 ] && run
+while true; do
+  wait_s=$(seconds_until "$RUN_AT")
+  echo "b2-backup[$JOB]: next run in ${wait_s}s"
+  sleep "$wait_s"
+  run
+done

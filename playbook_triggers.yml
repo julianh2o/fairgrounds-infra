@@ -223,6 +223,7 @@ services:
     paths:
       - templates/rclone-to-backblaze-compose.yml.j2
       - templates/rclone.conf.j2
+      - templates/b2-backup.sh.j2
       - templates/smbcredentials.j2
       - playbooks/services/deploy_rclone_to_backblaze.yaml
 

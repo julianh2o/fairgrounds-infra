@@ -14,4 +14,6 @@
         config_files:
           - src: rclone.conf.j2
             dest: rclone.conf
+          - src: b2-backup.sh.j2
+            dest: b2-backup.sh
         docker_compose_state: present
