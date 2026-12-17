@@ -13,7 +13,10 @@
     nas_wait_seconds: 300
 
     # Common performance options for all CIFS mounts
-    common_cifs_opts: "vers=3.1.1,actimeo=30,rsize=4194304,wsize=4194304,file_mode=0777,dir_mode=0777"
+    # iocharset=utf8: without it the stock "virtual" kernel falls back to Latin-1 and any other
+    # character (’, combining accents) reads as "?" and is unreadable to every app on the share
+    # (it broke the B2 backup in Nov 2026). Needs nls_utf8 from linux-modules-extra (installed below).
+    common_cifs_opts: "iocharset=utf8,vers=3.1.1,actimeo=30,rsize=4194304,wsize=4194304,file_mode=0777,dir_mode=0777"
 
     mounts:
       - name: Media
@@ -36,17 +39,44 @@
         path: /mnt/Podbase
         opts: "credentials={{ credentials_file }},uid=root,gid=root,{{ common_cifs_opts }}"
 
-      - name: EricBackup
-        src: "//{{ smb_server }}/EricBackup"
-        path: /mnt/EricBackup
-        opts: "credentials={{ credentials_file }},uid=eric,gid=eric,{{ common_cifs_opts }}"
-        retry: false  # never mounts (there's no eric user), so nas-mounts skips it
+    # Shares no longer used: fstab entry and (empty) mount point are removed.
+    retired_mounts:
+      - /mnt/EricBackup
 
   tasks:
     - name: Ensure cifs-utils is installed
       ansible.builtin.package:
         name: cifs-utils
         state: present
+
+    # The meta package tracks the running kernel flavour, so future kernel upgrades keep nls_utf8.
+    - name: Install the extra kernel modules (nls_utf8 for iocharset=utf8)
+      ansible.builtin.apt:
+        name: linux-image-extra-virtual
+        state: present
+        update_cache: yes
+        cache_valid_time: 3600
+
+    # Hard stop: fstab with iocharset=utf8 but no nls_utf8 would leave every share unmounted after a reboot.
+    - name: Make sure nls_utf8 loads before the fstab entries use it
+      ansible.builtin.command:
+        cmd: modprobe nls_utf8
+      changed_when: false
+
+    - name: Remove retired mounts from fstab (unmounts them if mounted)
+      ansible.posix.mount:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ retired_mounts }}"
+
+    - name: Remove retired mount points (only if empty)
+      ansible.builtin.shell:
+        cmd: "chattr -i {{ item }} 2>/dev/null; rmdir {{ item }}"
+        removes: "{{ item }}"
+      register: retired_rmdir
+      failed_when: false
+      changed_when: retired_rmdir.rc == 0
+      loop: "{{ retired_mounts }}"
 
     - name: Deploy SMB credentials file
       ansible.builtin.template:
