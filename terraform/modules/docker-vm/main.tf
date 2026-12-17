@@ -114,6 +114,8 @@ resource "proxmox_virtual_environment_vm" "vm" {
       cdrom,
       initialization[0].user_account,
       initialization[0].user_data_file_id, # cloud-init only matters at creation; metis was rebuilt without cicustom
+      initialization[0].datastore_id,      # europa/arethusa came back from the Oct restore with a plain 4M disk on ide2;
+                                           # "fixing" it would create a new cloud-init drive and re-run first boot
     ]
   }
 }

@@ -112,6 +112,34 @@ endpoints:
       - type: ntfy
         description: "Prometheus has stopped storing samples"
 
+{# Swap pressure. njord must not swap much: once ceto's RAM is pinned for the GPU,
+   the other VMs take the squeeze (budget: ~1.4 GB of njord swap expected, 3 GB is trouble).
+   A VM using over half its swap has outgrown its RAM. homeassistant (HA OS) keeps
+   its zram swap ~80% full by design, so it's left out. Both queries list the
+   offenders, so they must be empty. #}
+  - name: "njord swap"
+    group: hosts
+    url: "http://{{ hostvars['europa'].ansible_host }}:9090/api/v1/query?query={{ '(node_memory_SwapTotal_bytes{instance=\"njord\"} - node_memory_SwapFree_bytes{instance=\"njord\"}) > 3 * 1024^3' | urlencode }}"
+    interval: 5m
+    conditions:
+      - "[STATUS] == 200"
+      - "len([BODY].data.result) == 0"
+    alerts:
+      - type: ntfy
+        description: "njord is using over 3 GB of swap - its VMs no longer fit in RAM (see the njord-ram-budget page)"
+      - type: discord
+
+  - name: "VM swap"
+    group: hosts
+    url: "http://{{ hostvars['europa'].ansible_host }}:9090/api/v1/query?query={{ '(1 - node_memory_SwapFree_bytes{instance!~\"njord|homeassistant\"} / node_memory_SwapTotal_bytes{instance!~\"njord|homeassistant\"}) > 0.5' | urlencode }}"
+    interval: 5m
+    conditions:
+      - "[STATUS] == 200"
+      - "len([BODY].data.result) == 0"
+    alerts:
+      - type: ntfy
+        description: "A VM is using over half its swap - it has outgrown its RAM (check Prometheus for which host)"
+
 {# Every real filesystem must be writable, error-free and at least 10% free.
    The result lists the offenders, so it must be empty. On macOS (demeter) only
    the APFS Data volume counts: "/" is the sealed, always read-only system.
