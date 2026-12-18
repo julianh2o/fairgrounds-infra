@@ -85,7 +85,8 @@ def run_one_clip(args, clip):
             print("%s: asr failed: %s: %s" % (clip["id"], type(e).__name__, e), file=sys.stderr)
             return record
         # per-clip-wer-empty-asr: an empty transcript is a 100% miss, like corpus_wer counts it.
-        if record["asr_text"] is not None and clip["text"]:
+        # A reference with no normalized words (e.g. punctuation-only sidecar) is skipped, like corpus_wer.
+        if record["asr_text"] is not None and stats.normalize_words(clip["text"]):
             record["wer"] = stats.wer(clip["text"], record["asr_text"])
     return record
 
