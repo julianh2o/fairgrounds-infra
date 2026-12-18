@@ -76,6 +76,11 @@ def run_one_clip(args, clip):
     except Exception as e:  # noqa: BLE001 - one bad clip must not kill the run
         record["error"] = f"{type(e).__name__}: {e}"
         return record
+    if record["first_audio_ms"] is None:
+        # partial-data-go: a turn that never produced audio bytes is a failed turn,
+        # not a silent gap in the latency sample.
+        record["error"] = "no audio in reply"
+        return record
     # asr-failure-drops-latency: ASR has its own try so a failed transcription
     # keeps the clip's realtime measurements (error stays for realtime/WAV failures).
     if not args.no_asr:

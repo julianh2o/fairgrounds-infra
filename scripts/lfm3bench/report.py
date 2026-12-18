@@ -21,8 +21,41 @@ def aggregate(results) -> dict:
         "reply_audio_s": reply_audio,
         "reply_words": reply_words,
         "wer": wer_value,
-        "verdict": stats.verdict(first_audio["p50"], first_audio["p95"], wer_value),
+        "verdict": _with_coverage(stats.verdict(first_audio["p50"], first_audio["p95"], wer_value),
+                                  _clips_ok(results), len(results)),
     }
+
+
+CLIPS_OK = "clips ok"
+
+
+def _clips_ok(results) -> int:
+    """Clips that were fully measured (partial-data-go).
+
+    A clip is not ok when it has an error, or when ASR ran on other clips but this
+    clip has a reference text and no transcript (so it is missing from corpus WER).
+    With no ASR at all the WER check fails on its own.
+    """
+    asr_ran = any(r.get("asr_text") is not None for r in results)
+    n = 0
+    for r in results:
+        if r.get("error") or r.get("first_audio_ms") is None:
+            continue
+        if asr_ran and r.get("asr_text") is None and stats.normalize_words(r.get("text")):
+            continue
+        n += 1
+    return n
+
+
+def _with_coverage(verdict, n_ok, n) -> dict:
+    """GO needs every clip measured: a failing 'clips ok' check is appended and forces SCRAP.
+
+    It is only added when it fails, so a GO verdict keeps exactly the three stats checks.
+    """
+    if n_ok < n:
+        check = {"name": CLIPS_OK, "value": n_ok, "limit": n, "ok": False}
+        verdict = {"go": False, "checks": verdict["checks"] + [check]}
+    return verdict
 
 
 def _cell(value, fmt) -> str:
@@ -33,6 +66,8 @@ def _check_text(check) -> str:
     """One verdict check as `<name> <value> <op> <limit>` per the contract."""
     op = "<=" if check["ok"] else ">"
     value, limit = check["value"], check["limit"]
+    if check["name"] == CLIPS_OK:
+        return "%s %d/%d < all" % (check["name"], check["value"], check["limit"])
     if check["name"] == "ASR WER":
         v = "n/a" if value is None else "%.1f%%" % (value * 100)
         return "%s %s %s %g%%" % (check["name"], v, op, limit * 100)
