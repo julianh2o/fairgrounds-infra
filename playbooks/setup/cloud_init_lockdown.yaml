@@ -1,0 +1,82 @@
+---
+# Stop cloud-init from re-running "first boot" on long-lived VMs.
+#
+# Proxmox hands cloud-init a NoCloud instance-id that is a hash of the VM's
+# cloud-init config. When that hash changes (hardware/config edits, restores,
+# snippet changes) cloud-init decides the VM is a brand new instance and re-runs
+# every once-per-instance module: it deletes and regenerates the SSH host keys
+# (the "REMOTE HOST IDENTIFICATION HAS CHANGED" warnings), re-creates the
+# bootstrap `user` account with NOPASSWD sudo, turns SSH password auth back on
+# and reboots the VM. Our VMs are configured by ansible after creation, so
+# cloud-init has no job left to do once the VM is set up.
+- name: Lock down cloud-init on provisioned VMs
+  hosts: vms
+  become: yes
+
+  tasks:
+    - name: Keep SSH host keys even if cloud-init is ever re-enabled
+      ansible.builtin.copy:
+        dest: /etc/cloud/cloud.cfg.d/99-fairgrounds-keep-host-keys.cfg
+        content: |
+          # managed by fairgrounds-infra playbooks/setup/cloud_init_lockdown.yaml
+          ssh_deletekeys: false
+          ssh_genkeytypes: []
+          ssh_pwauth: false
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Disable cloud-init after first boot
+      ansible.builtin.copy:
+        dest: /etc/cloud/cloud-init.disabled
+        content: "disabled by fairgrounds-infra cloud_init_lockdown.yaml: VM is ansible-managed\n"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Turn SSH password auth off (wins over cloud-init's 50-cloud-init.conf)
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/01-fairgrounds.conf
+        content: |
+          # managed by fairgrounds-infra playbooks/setup/cloud_init_lockdown.yaml
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+        owner: root
+        group: root
+        mode: "0644"
+        validate: /usr/sbin/sshd -t -f %s
+      notify: Restart SSH
+
+    - name: Drop the stale cloud-init sshd override that turns passwords on
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/50-cloud-init.conf
+        state: absent
+      notify: Restart SSH
+
+    - name: Check sshd config as a whole
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+
+    - name: Terminate sessions of the bootstrap user
+      ansible.builtin.command: loginctl terminate-user user
+      register: terminate_result
+      failed_when: false
+      changed_when: terminate_result.rc == 0
+
+    - name: Remove the bootstrap user cloud-init re-created
+      ansible.builtin.user:
+        name: user
+        state: absent
+        remove: yes
+        force: yes
+
+    - name: Remove cloud-init's sudoers entry for the bootstrap user
+      ansible.builtin.file:
+        path: /etc/sudoers.d/90-cloud-init-users
+        state: absent
+
+  handlers:
+    - name: Restart SSH
+      ansible.builtin.service:
+        name: ssh
+        state: restarted

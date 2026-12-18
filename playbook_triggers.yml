@@ -191,6 +191,12 @@ services:
     paths:
       - playbooks/setup/gpu_passthrough.yaml
 
+  # cloud-init lockdown: keep SSH host keys, no first-boot re-runs (all of group vms)
+  - name: cloud_init_lockdown
+    playbook: playbooks/setup/cloud_init_lockdown.yaml
+    paths:
+      - playbooks/setup/cloud_init_lockdown.yaml
+
   # VM CIFS fstab + boot-time NAS wait/retry units (all of group vms)
   - name: nas_mounts
     playbook: playbooks/setup/fstab.yaml
