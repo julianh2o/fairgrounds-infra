@@ -11,6 +11,7 @@
     # Speaches model id the guard keeps loaded; swap for the bench winner
     speech_stt_model: deepdml/faster-whisper-large-v3-turbo-ct2
     speech_cuda_smoke_image: nvidia/cuda:12.6.3-base-ubuntu24.04
+    speech_llama_image: ghcr.io/ggml-org/llama.cpp:server-cuda-b12033
 
   pre_tasks:
     - name: Check nvidia-container-toolkit is installed
