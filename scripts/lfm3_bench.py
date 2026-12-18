@@ -9,6 +9,7 @@ import json
 import os
 import sys
 
+sys.dont_write_bytecode = True  # dry-run-pycache: never leave __pycache__ in scripts/
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from lfm3bench import audio, clips, probes, realtime, remote, report, stats  # noqa: E402
@@ -72,12 +73,20 @@ def run_one_clip(args, clip):
         turn = realtime.run_turn(args.ws, samples, rate, pace=not args.no_pace)
         record.update({k: turn[k] for k in
                        ("first_audio_ms", "reply_audio_s", "reply_words", "reply_text")})
-        if not args.no_asr:
-            record["asr_text"] = remote.asr(args.base, wav)
-            if clip["text"] and record["asr_text"]:
-                record["wer"] = stats.wer(clip["text"], record["asr_text"])
     except Exception as e:  # noqa: BLE001 - one bad clip must not kill the run
         record["error"] = f"{type(e).__name__}: {e}"
+        return record
+    # asr-failure-drops-latency: ASR has its own try so a failed transcription
+    # keeps the clip's realtime measurements (error stays for realtime/WAV failures).
+    if not args.no_asr:
+        try:
+            record["asr_text"] = remote.asr(args.base, wav)
+        except Exception as e:  # noqa: BLE001
+            print("%s: asr failed: %s: %s" % (clip["id"], type(e).__name__, e), file=sys.stderr)
+            return record
+        # per-clip-wer-empty-asr: an empty transcript is a 100% miss, like corpus_wer counts it.
+        if record["asr_text"] is not None and clip["text"]:
+            record["wer"] = stats.wer(clip["text"], record["asr_text"])
     return record
 
 
@@ -110,6 +119,8 @@ def main(argv=None) -> int:
     summary = report.aggregate(results)
     print(report.render_markdown(summary, probes_result))
     if args.json:
+        parent = os.path.dirname(os.path.abspath(args.json))
+        os.makedirs(parent, exist_ok=True)  # json-out-dir: write into a not-yet-existing dir
         with open(args.json, "w") as f:
             json.dump(report.to_json(summary, probes_result, results, vars(args)), f, indent=2)
     return 0
