@@ -593,24 +593,14 @@ services:
     machine: 10.10.0.10
     port: 8090
 
-  # Speech stack on ceto's GPU (deploy_speech.yaml). Consumers use the LAN ports directly;
-  # these routes are for poking at them. health_path is what Gatus checks.
-  - name: Speech to text
-    description: Local STT on ceto's GPU (Speaches, OpenAI-compatible)
+  # Speech on ceto's GPU (deploy_speech.yaml). health_path is what Gatus checks.
+  - name: Speech (LFM3)
+    description: "LFM3-Audio-2B on ceto's GPU (llama.cpp: chat, /v1/realtime, /tts)"
     url: stt.julianverse.net
     type: api
     group: ai
     machine: 10.10.0.10
     port: 8000
-    health_path: /health
-
-  - name: Text to speech
-    description: Local TTS on ceto's GPU (Chatterbox via speech-guard, OpenAI-compatible)
-    url: tts.julianverse.net
-    type: api
-    group: ai
-    machine: 10.10.0.10
-    port: 8004
     health_path: /health
 
   - name: Outreach

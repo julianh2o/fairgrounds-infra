@@ -151,7 +151,6 @@ services:
     playbook: playbooks/services/deploy_speech.yaml
     paths:
       - templates/speech-compose.yml.j2
-      - templates/speech-guard.py.j2
       - playbooks/services/deploy_speech.yaml
 
   - name: comfyui
