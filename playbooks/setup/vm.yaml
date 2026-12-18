@@ -14,6 +14,9 @@
 - name: Install Tailscale
   ansible.builtin.import_playbook: tailscale.yaml
 
+- name: Lock down cloud-init (keep host keys, no first-boot re-runs)
+  ansible.builtin.import_playbook: cloud_init_lockdown.yaml
+
 - name: Remove temporary user account
   hosts: vms
   become: yes

@@ -8,12 +8,9 @@ users:
     ssh_authorized_keys:
       - ${ssh_public_key}
 
-ssh_pwauth: true
-
-chpasswd:
-  list: |
-    user:lemmings
-  expire: false
+# Key-only bootstrap. playbooks/setup/vm.yaml removes `user` and disables
+# cloud-init once ansible has taken over (cloud_init_lockdown.yaml).
+ssh_pwauth: false
 
 runcmd:
   - systemctl restart ssh
