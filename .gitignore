@@ -33,3 +33,6 @@ terraform/*.tfstate.backup
 # Temporary debug/troubleshooting output
 tmp/
 .DS_Store
+
+# Python bytecode
+__pycache__/
