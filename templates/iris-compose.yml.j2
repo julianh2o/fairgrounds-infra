@@ -14,11 +14,44 @@ services:
       - TZ=America/Los_Angeles
       - HERMES_DIR=/hermes
       # - IRIS_CHAT_VIA=webhook   # rollback: board chat pings the webhook sub instead of /v1/runs (no chat model pick)
+      # Host dotenv is an interpolation source only; only explicitly listed variables enter the container.
+      # Local deploy: `docker compose --env-file /home/julian/.hermes/.env up -d`.
+      # Missing keys only turn voice off (whisper errors on the phone; speak falls back to the phone's own voice).
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
+      # cam voice, Snapdragon (app/snapdragon.js, spec-snapdragon): the phone streams to the board over a websocket and
+      # the board bridges it to LFM3-Audio's /v1/realtime on ceto. When ceto is unreachable each utterance takes the
+      # agent path (IRIS_STT_URL / whisper-1 -> board chat). IRIS_VOICE_MODE=agent makes the agent path the default.
+      # The brain behind `defer` is a Hermes run through the runs API (model/provider below; Claude is a config switch).
+      - IRIS_VOICE_MODE=${IRIS_VOICE_MODE:-snapdragon}
+      - IRIS_SNAP_URL=${IRIS_SNAP_URL:-ws://10.10.0.10:8000/v1/realtime}
+      - IRIS_SNAP_HTTP=${IRIS_SNAP_HTTP:-http://10.10.0.10:8000}
+      - IRIS_SNAP_VOICE=${IRIS_SNAP_VOICE:-}
+      - IRIS_SNAP_BREATH=${IRIS_SNAP_BREATH:-1}
+      - IRIS_SNAP_BREATH_GAP_MS=${IRIS_SNAP_BREATH_GAP_MS:-250}
+      - IRIS_SNAP_HISTORY=${IRIS_SNAP_HISTORY:-2}
+      - IRIS_SNAP_BRAIN_MODEL=${IRIS_SNAP_BRAIN_MODEL:-qwen3.8-flash-next-unsloth-ud-q4_k_xl}
+      - IRIS_SNAP_BRAIN_PROVIDER=${IRIS_SNAP_BRAIN_PROVIDER:-strata}
+      # Snapdragon layers (spec-snapdragon-layers, docs/snapdragon-deploy.md): the house map + L0 menu need HA, the L1
+      # quick loop also needs Strata. Missing HA config keeps the old defer/act menu.
+      - IRIS_SNAP_LAYERS=${IRIS_SNAP_LAYERS:-1}
+      - HASS_SERVER=${HASS_SERVER:-}
+      - HASS_TOKEN=${HASS_TOKEN:-}
+      - IRIS_STRATA_URL=${IRIS_STRATA_URL:-http://10.10.0.40:8080}
+      - STRATA_API_KEY=${STRATA_API_KEY:-}
+      - IRIS_LIGHTD_URL=${IRIS_LIGHTD_URL:-https://lights.julianverse.net/engine/api}
+      # the agent path's speech to text: empty = whisper-1; once set, a failing local endpoint is a visible error
+      # (IRIS_VOICE_CLOUD_FALLBACK=1 brings the cloud back)
+      - IRIS_STT_URL=${IRIS_STT_URL:-}
+      - IRIS_STT_MODEL=${IRIS_STT_MODEL:-Systran/faster-whisper-large-v3-turbo}
+      - IRIS_VOICE_CLOUD_FALLBACK=${IRIS_VOICE_CLOUD_FALLBACK:-0}
     volumes:
       - ./app:/app:ro
       - ./data:/data
       # the models tab reads + writes the live config.yaml (and backups/config/) in here; nothing else is opened
-      - ${HOME:-/home/julian}/.hermes:/hermes
+      # absolute on purpose: a `docker compose up` run as root (HOME=/root) mounted an empty /root/.hermes and
+      # Clippy + the models tab silently saw nothing
+      - /home/julian/.hermes:/hermes
       # clippy tab: the player streams original trip videos (clips.json paths are host paths under /mnt/Photos)
       - /mnt/Photos:/mnt/Photos:ro
     restart: unless-stopped

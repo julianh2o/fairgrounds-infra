@@ -5,6 +5,9 @@
 
   roles:
     - role: docker_service
+      environment:
+        # Interpolate the allowlisted variables in Compose without passing the whole file into Iris.
+        COMPOSE_ENV_FILES: /home/julian/.hermes/.env
       vars:
         service_name: iris
         compose_template: iris-compose.yml.j2
