@@ -2,6 +2,10 @@ services:
   postly:
     image: julianh2o/postly:latest
     container_name: postly
+    environment:
+      FLASH_URL: "http://10.10.0.40:8080/v1"
+      FLASH_MODEL: "qwen3.8-flash-next-unsloth-ud-q4_k_xl"
+      FLASH_API_KEY: "{{ strata_api_key }}"
     ports:
       - "2040:2040"
     volumes:
