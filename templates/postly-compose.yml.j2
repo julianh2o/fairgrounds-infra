@@ -6,6 +6,7 @@ services:
       FLASH_URL: "http://10.10.0.40:8080/v1"
       FLASH_MODEL: "qwen3.8-flash-next-unsloth-ud-q4_k_xl"
       FLASH_API_KEY: "{{ strata_api_key }}"
+      FLASH_TIMEOUT_MS: "300000"
     ports:
       - "2040:2040"
     volumes:
