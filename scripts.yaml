@@ -153,3 +153,7 @@ scripts:
     disk-test:
       name: Run disk performance test
       cmd: ansible-playbook playbooks/maintenance/disk_performance_test.yaml
+
+    service-control:
+      name: Start/stop/restart a Compose stack (-e control_stack=x -e control_action=restart [-e control_service=y])
+      cmd: ansible-playbook playbooks/maintenance/service_control.yaml
