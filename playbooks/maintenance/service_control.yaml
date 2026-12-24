@@ -1,0 +1,82 @@
+---
+# Start, stop or restart a Compose stack (or one service in it), queued from Olympus's services list.
+# Run with: ./run maintenance service-control --limit ceto -e control_stack=immich -e control_action=restart
+#   optional: -e control_service=immich-server   (one service instead of the whole stack)
+#             -e control_project=immich           (Compose project name, defaults to the stack name)
+#             -e control_detach=true              (fire and forget; Olympus sets it for its own stack)
+# Variables are prefixed because `action` is a reserved Ansible keyword.
+- name: Start, stop or restart a Compose stack or service
+  hosts: vms:njord:kvasir
+  gather_facts: false
+  become: true
+  vars:
+    control_service: ""
+    control_project: "{{ control_stack }}"
+    control_detach: false
+  tasks:
+    - name: Validate the request
+      ansible.builtin.assert:
+        that:
+          - control_action in ['start', 'stop', 'restart']
+          - control_stack is match('^[a-zA-Z0-9][a-zA-Z0-9_-]*$')
+          - control_project is match('^[a-z0-9][a-z0-9_-]*$')
+          - control_service == '' or control_service is match('^[a-zA-Z0-9][a-zA-Z0-9_.-]*$')
+        fail_msg: control_action must be start, stop or restart, with a plain stack/service name
+
+    - name: Check the stack directory has a Compose file
+      ansible.builtin.stat:
+        path: "/opt/{{ control_stack }}/docker-compose.yml"
+      register: compose_file
+
+    - name: Require the stack
+      ansible.builtin.assert:
+        that: compose_file.stat.exists
+        fail_msg: "/opt/{{ control_stack }}/docker-compose.yml does not exist on {{ inventory_hostname }}"
+
+    - name: List the services in the Compose file
+      ansible.builtin.command:
+        argv: [docker, compose, -p, "{{ control_project }}", config, --services]
+        chdir: "/opt/{{ control_stack }}"
+      register: compose_services
+      changed_when: false
+
+    - name: Require the service
+      ansible.builtin.assert:
+        that: control_service in compose_services.stdout_lines
+        fail_msg: "{{ control_service }} is not a service in /opt/{{ control_stack }}"
+      when: control_service != ''
+
+    - name: Build the command
+      ansible.builtin.set_fact:
+        control_argv: >-
+          {{ ['docker', 'compose', '-p', control_project, control_action]
+             + ([control_service] if control_service != '' else []) }}
+
+    - name: "Run docker compose {{ control_action }}"
+      ansible.builtin.command:
+        argv: "{{ control_argv }}"
+        chdir: "/opt/{{ control_stack }}"
+      when: not (control_detach | bool)
+
+    # Stopping/restarting the stack that runs this playbook (Olympus) kills the SSH session mid-command,
+    # so hand the command to the host and return right away.
+    - name: "Run docker compose {{ control_action }} (detached)"
+      ansible.builtin.command:
+        argv: "{{ control_argv }}"
+        chdir: "/opt/{{ control_stack }}"
+      async: 300
+      poll: 0
+      when: control_detach | bool
+
+    - name: Show the stack state
+      ansible.builtin.command:
+        argv: [docker, compose, -p, "{{ control_project }}", ps, --all, --format, "{{ '{{.Service}}\t{{.State}}\t{{.Status}}' }}"]
+        chdir: "/opt/{{ control_stack }}"
+      register: compose_ps
+      changed_when: false
+      when: not (control_detach | bool)
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ compose_ps.stdout_lines }}"
+      when: not (control_detach | bool)
