@@ -1,6 +1,6 @@
 ---
 - name: Deploy BittyBook
-  hosts: daphne
+  hosts: metis
   become: yes
 
   vars_files:

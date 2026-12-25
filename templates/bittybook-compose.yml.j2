@@ -3,6 +3,8 @@ services:
     image: julianh2o/bittybook:latest
     container_name: bittybook
     restart: unless-stopped
+    # metis is shared (flora, postly, partyfoal...): cap memory so a big EPUB ingest cannot starve its neighbours
+    mem_limit: 768m
     ports:
       - "2998:2999"
     environment:
