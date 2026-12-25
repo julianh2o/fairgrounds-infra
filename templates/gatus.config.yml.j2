@@ -250,8 +250,8 @@ endpoints:
       - "[RESPONSE_TIME] < 5000"
     alerts:
       - type: ntfy
-{% if hostvars[host].gatus_failure_threshold is defined %}
-        failure-threshold: {{ hostvars[host].gatus_failure_threshold }}
+{% if host == 'kvasir' %}
+        failure-threshold: 5
 {% endif %}
 {% if host == 'daphne' %}
       - type: discord
