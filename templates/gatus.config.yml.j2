@@ -1,3 +1,8 @@
+{# sqlite keeps uptime history and alert events across restarts. #}
+storage:
+  type: sqlite
+  path: /data/data.db
+
 alerting:
   ntfy:
     url: "http://{{ hostvars['daphne'].ansible_host }}:2586"
@@ -54,13 +59,21 @@ endpoints:
 {% else %}
       - "[STATUS] < 500"
 {% endif %}
-{% if service.tls_skip_verify | default(false) %}
+{% if service.tls_skip_verify | default(false) or service.check_timeout is defined %}
     client:
+{% if service.tls_skip_verify | default(false) %}
       insecure: true
+{% endif %}
+{% if service.check_timeout is defined %}
+      timeout: {{ service.check_timeout }}
+{% endif %}
 {% endif %}
 {% endif %}
     alerts:
       - type: ntfy
+{% if service.alert_failure_threshold is defined %}
+        failure-threshold: {{ service.alert_failure_threshold }}
+{% endif %}
 {% if service.stack | default('') == 'ntfy' %}
       - type: discord
 {% endif %}
@@ -118,7 +131,9 @@ endpoints:
 
 {# Swap pressure. njord must not swap much: once ceto's RAM is pinned for the GPU,
    the other VMs take the squeeze (budget: ~1.4 GB of njord swap expected, 3 GB is trouble).
-   A VM using over half its swap has outgrown its RAM. homeassistant (HA OS) keeps
+   A VM averaging over 80% swap for 30 minutes has outgrown its RAM (ceto and
+   arethusa park ~50% of theirs as idle pages, so swap level alone is noise).
+   homeassistant (HA OS) keeps
    its zram swap ~80% full by design, so it's left out. Both queries list the
    offenders, so they must be empty. #}
   - name: "njord swap"
@@ -135,14 +150,14 @@ endpoints:
 
   - name: "VM swap"
     group: hosts
-    url: "http://{{ hostvars['europa'].ansible_host }}:9090/api/v1/query?query={{ '(1 - node_memory_SwapFree_bytes{instance!~\"njord|homeassistant\"} / node_memory_SwapTotal_bytes{instance!~\"njord|homeassistant\"}) > 0.5' | urlencode }}"
+    url: "http://{{ hostvars['europa'].ansible_host }}:9090/api/v1/query?query={{ 'avg_over_time((1 - node_memory_SwapFree_bytes{instance!~\"njord|homeassistant\"} / node_memory_SwapTotal_bytes{instance!~\"njord|homeassistant\"})[30m:1m]) > 0.8' | urlencode }}"
     interval: 5m
     conditions:
       - "[STATUS] == 200"
       - "len([BODY].data.result) == 0"
     alerts:
       - type: ntfy
-        description: "A VM is using over half its swap - it has outgrown its RAM (check Prometheus for which host)"
+        description: "A VM has averaged over 80% swap for 30 minutes - it has outgrown its RAM (check Prometheus for which host)"
 
 {# Every real filesystem must be writable, error-free and at least 10% free.
    The result lists the offenders, so it must be empty. On macOS (demeter) only
@@ -235,6 +250,9 @@ endpoints:
       - "[RESPONSE_TIME] < 5000"
     alerts:
       - type: ntfy
+{% if hostvars[host].gatus_failure_threshold is defined %}
+        failure-threshold: {{ hostvars[host].gatus_failure_threshold }}
+{% endif %}
 {% if host == 'daphne' %}
       - type: discord
 {% endif %}
