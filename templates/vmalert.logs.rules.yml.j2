@@ -1,7 +1,8 @@
 {# LogsQL alert rules, evaluated by vmalert against VictoriaLogs. Each query must end in
    `fields <labels>, <one number>` so every row becomes exactly one alert.
    The log stack's own containers are excluded: VictoriaLogs echoes rejected lines in its
-   warnings, which would make rules match themselves. Gatus watches the stack instead. #}
+   warnings, which would make rules match themselves. Gatus watches the stack instead.
+   user@*/session-* journal units are SSH and Ansible sessions: new names every login. #}
 {% raw %}
 groups:
   - name: log-anomalies
@@ -11,7 +12,7 @@ groups:
       # Errors in the last 10 minutes vs this container's own average 10 minutes over the past day.
       - alert: LogErrorSpike
         expr: >-
-          _time:1d level:in(error,critical) -container:in(victorialogs,vmalert,alertmanager,vector) -unit:"user@"*
+          _time:1d level:in(error,critical) -container:in(victorialogs,vmalert,alertmanager,vector) -unit:"user@"* -unit:"session-"*
           | stats by (host, source, container, unit) count() if (_time:10m) as recent, count() as day
           | math day / 144 as baseline, recent / (baseline + 1) as ratio
           | filter recent:>=20 ratio:>=5
@@ -24,7 +25,7 @@ groups:
       # Something that hasn't logged a single error all week suddenly does.
       - alert: NewErrorSource
         expr: >-
-          _time:7d level:in(error,critical) -container:in(victorialogs,vmalert,alertmanager,vector) -unit:"user@"*
+          _time:7d level:in(error,critical) -container:in(victorialogs,vmalert,alertmanager,vector) -unit:"user@"* -unit:"session-"*
           | stats by (host, source, container, unit) count() if (_time:15m) as recent, count() as week
           | math week - recent as older
           | filter recent:>=3 older:=0
@@ -36,7 +37,7 @@ groups:
 
       - alert: DiskFullInLogs
         expr: >-
-          _time:10m i("No space left on device") -container:in(victorialogs,vmalert,alertmanager,vector) -unit:"user@"*
+          _time:10m i("No space left on device") -container:in(victorialogs,vmalert,alertmanager,vector) -unit:"user@"* -unit:"session-"*
           | stats by (host, source, container, unit) count() as hits
           | fields host, source, container, unit, hits
         labels:
