@@ -83,10 +83,10 @@ class FakeKvasir(unittest.TestCase):
 
 class TestRealProfiles(FakeKvasir):
     def test_the_premade_profiles_validate(self):
-        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-hy4-gguf", "chat-hy4-gguf-rp", "chat-qwen4", "chat-qwen4-rp", "chat-qwen4-rp-comfy", "render", "vision"])
+        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-hy4-gguf", "chat-hy4-gguf-rp", "chat-nemotron-nano", "chat-qwen4", "chat-qwen4-rp", "chat-qwen4-rp-comfy", "render", "vision"])
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out.count("ok   "), 8, out)
+        self.assertEqual(out.count("ok   "), 9, out)
 
     def test_the_bad_profile_fails_loudly(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, BAD)
@@ -97,7 +97,7 @@ class TestRealProfiles(FakeKvasir):
     def test_one_bad_file_fails_the_whole_set(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL, BAD)
         self.assertEqual(rc, 1)
-        self.assertIn("1 of 9 profile(s) failed", out)
+        self.assertIn("1 of 10 profile(s) failed", out)
 
     def test_missing_files_and_engine(self):
         os.remove(self.root + "/opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer")
@@ -112,6 +112,13 @@ class TestRealProfiles(FakeKvasir):
         rc, out, _ = run("validate", "--flags-json", FLAGS, os.path.join(PROFILES, "vision.yaml"))
         self.assertEqual(rc, 1)
         self.assertIn("ollama model qwen3-vl:8b-instruct isn't pulled", out)
+
+    def test_manifests_v2_also_counts_as_pulled(self):
+        """Ollama >=0.40 writes <store>/manifests-v2/ollama.com/library/<name>/<tag> on create."""
+        os.remove(self.root + os.path.join(kp.OLLAMA_MODELS, "manifests/registry.ollama.ai/library/qwen3-vl/8b-instruct"))
+        self.touch(os.path.join(kp.OLLAMA_MODELS, "manifests-v2/ollama.com/library/qwen3-vl/8b-instruct"))
+        rc, out, _ = run("validate", "--flags-json", FLAGS, os.path.join(PROFILES, "vision.yaml"))
+        self.assertEqual(rc, 0, out)
 
     def test_render_qwen4_matches_setups_run_config(self):
         cfg = kp.render(kp.load("chat-qwen4"))
@@ -140,7 +147,7 @@ class TestRealProfiles(FakeKvasir):
         self.assertEqual(rc, 0)
         d = json.loads(out)
         by = {p["name"]: p for p in d["profiles"]}
-        self.assertEqual(sorted(by), ["chat-flash", "chat-hy4-gguf", "chat-hy4-gguf-rp", "chat-qwen4", "chat-qwen4-rp", "chat-qwen4-rp-comfy", "render", "vision"])
+        self.assertEqual(sorted(by), ["chat-flash", "chat-hy4-gguf", "chat-hy4-gguf-rp", "chat-nemotron-nano", "chat-qwen4", "chat-qwen4-rp", "chat-qwen4-rp-comfy", "render", "vision"])
         self.assertEqual(by["chat-qwen4"]["strata"]["served_name"], "qwen4-35b-a3b-balanced")
         self.assertIs(by["chat-qwen4"]["comfy"], False)
         self.assertIs(by["render"]["strata"], False)

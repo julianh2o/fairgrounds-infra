@@ -39,7 +39,8 @@ DROPIN = "/etc/systemd/system/strata.service.d/profile.conf"
 ROOT = os.environ.get("KVASIR_ROOT", "")  # tests: check files under a fake root
 STRATA_HOME = "/opt/strata/src/terminal"
 STRATA_COMPONENTS = "/opt/strata/.local/share/strata/components"
-OLLAMA_MODELS = os.environ.get("KVASIR_OLLAMA_MODELS", "/mnt/c/Users/Julian/.ollama/models")
+OLLAMA_MODELS = os.environ.get("KVASIR_OLLAMA_MODELS", "/mnt/d/models")
+OLLAMA_MODELS_LEGACY = os.environ.get("KVASIR_OLLAMA_MODELS_LEGACY", "/mnt/c/Users/Julian/.ollama/models")
 KVASIR_SVC = "/usr/local/bin/kvasir-svc"
 STRATA_URL = "http://127.0.0.1:8080"
 COMFY_URL = os.environ.get("KVASIR_COMFY_URL", "http://127.0.0.1:8000")
@@ -280,13 +281,19 @@ def check_disk(p, flags=None):
             parts = name.split("/")
             if len(parts) == 1:
                 rel = ["registry.ollama.ai", "library", name, tag]
+                rel_v2 = ["ollama.com", "library", name, tag]
             elif "." in parts[0]:
                 rel = parts + [tag]
+                rel_v2 = rel
             else:
                 rel = ["registry.ollama.ai"] + parts + [tag]
-            man = os.path.join(OLLAMA_MODELS, "manifests", *rel)
-            if not os.path.exists(ROOT + man):
-                errs.append(f"ollama model {m} isn't pulled (no {man})")
+                rel_v2 = ["ollama.com"] + parts + [tag]
+            # Ollama >=0.40 creates models under <store>/manifests-v2/ollama.com/...; the store moved
+            # to D:\models (the C:\Users\Julian\.ollama store holds pre-Dec-2026 pulls like qwen3-vl).
+            cands = [os.path.join(store, sub, *r) for store in (OLLAMA_MODELS, OLLAMA_MODELS_LEGACY)
+                     for sub, r in (("manifests", rel), ("manifests-v2", rel_v2))]
+            if not any(os.path.exists(ROOT + c) for c in cands):
+                errs.append(f"ollama model {m} isn't pulled (no {cands[0]})")
     return errs
 
 
