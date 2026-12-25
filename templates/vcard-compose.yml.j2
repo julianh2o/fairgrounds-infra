@@ -1,0 +1,18 @@
+services:
+  vcard:
+    image: julianh2o/vcard:latest
+    container_name: vcard-prod
+    ports:
+      - "2056:2999"
+    environment:
+      - RESEND_API_KEY={{ resend_api_key }}
+      - EMAIL_FROM=VCard <noreply@events.bawdyshop.space>
+      - NODE_ENV=production
+      - PORT=2999
+      - DATABASE_URL=file:./data/db.db
+      - APP_BASE_URL=https://vcard.bawdyshop.space
+    volumes:
+      # SQLite database + uploaded photos
+      - ./data:/app/data
+    mem_limit: 768m
+    restart: unless-stopped
