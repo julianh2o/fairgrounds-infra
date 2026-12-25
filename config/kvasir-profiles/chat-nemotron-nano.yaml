@@ -1,0 +1,19 @@
+# kvasir profile: what runs on the GPU. Schema + rules: config/kvasir-profiles/README.md
+# NVIDIA Nemotron-3-Nano-30B-A3B (hybrid Mamba-2/MoE, 30B total / 3.5B active) does NOT run on the
+# Strata engines (no nemotron family; strata --families has qwen/hy4 only), so this profile uses the
+# Windows-side Ollama lane (kvasir-profile starts :11434 and warms the tag; served on /v1).
+# Weights: unsloth/Nemotron-3-Nano-30B-A3B-GGUF IQ4_XS (18.17 GB), imported locally as
+# nemochonk-nano:iq4xs — `ollama pull hf.co/...` fails on Ollama 0.40.18 ("realm host huggingface.co
+# does not match original host hf.co"). The import Modelfile bakes NVIDIA's tool-calling sampling
+# (temp 0.6 / top_p 0.95); for pure reasoning NVIDIA recommends temp 1.0 / top_p 1.0.
+# IQ4_XS is the largest quant that fits the 4090 whole. Archive copies on kvasir at
+# ~/models/nemotron-nano/: Q4_K_M 22.4 GB (also in Ollama as nemochonk-nano:latest) + the IQ4_XS .gguf.
+name: chat-nemotron-nano
+title: Nemochonk Nano chat
+about: NVIDIA Nemotron-3-Nano-30B-A3B, IQ4_XS on Ollama (whole model on GPU). Strata and ComfyUI off.
+strata: off
+comfy: off
+ollama:
+  models: ["nemochonk-nano:iq4xs"]
+  keep_alive: 1h
+expect: {}
