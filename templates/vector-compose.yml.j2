@@ -1,0 +1,13 @@
+services:
+  vector:
+    image: timberio/vector:0.64.0-debian
+    container_name: vector
+    restart: always
+    # ~40 MB steady state; reading a big journal backlog on first start peaks near 220 MB.
+    mem_limit: 256m
+    volumes:
+      - ./vector.yaml:/etc/vector/vector.yaml:ro
+      - ./data:/var/lib/vector
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro

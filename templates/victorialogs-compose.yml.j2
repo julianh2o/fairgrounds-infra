@@ -1,0 +1,52 @@
+services:
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.56.0
+    container_name: victorialogs
+    restart: always
+    command:
+      - -storageDataPath=/vlogs
+      - -retentionPeriod=30d
+      - -retention.maxDiskSpaceUsageBytes=20GiB
+      - -vmalert.proxyURL=http://vmalert:8880
+    mem_limit: 1g
+    ports:
+      - 9428:9428
+    volumes:
+      - victorialogs-data:/vlogs
+
+  vmalert:
+    image: victoriametrics/vmalert:v1.159.0
+    container_name: vmalert
+    restart: always
+    command:
+      - -rule=/etc/vmalert/logs.rules.yml
+      - -rule.defaultRuleType=vlogs
+      - -datasource.url=http://victorialogs:9428
+      - -notifier.url=http://alertmanager:9093
+      - -external.url=https://logs.julianverse.net/select/vmalert
+    mem_limit: 256m
+    ports:
+      - 8880:8880
+    volumes:
+      - ./logs.rules.yml:/etc/vmalert/logs.rules.yml:ro
+    depends_on:
+      - victorialogs
+      - alertmanager
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    container_name: alertmanager
+    restart: always
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    mem_limit: 128m
+    ports:
+      - 9093:9093
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+
+volumes:
+  victorialogs-data:
+  alertmanager-data:

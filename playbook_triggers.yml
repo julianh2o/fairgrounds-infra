@@ -271,6 +271,28 @@ services:
       - templates/ntfy.server.yml.j2
       - playbooks/services/deploy_ntfy.yaml
 
+  - name: victorialogs
+    playbook: playbooks/services/deploy_victorialogs.yaml
+    paths:
+      - templates/victorialogs-compose.yml.j2
+      - templates/vmalert.logs.rules.yml.j2
+      - templates/alertmanager.yml.j2
+      - playbooks/services/deploy_victorialogs.yaml
+
+  - name: vector
+    playbook: playbooks/services/deploy_vector.yaml
+    paths:
+      - templates/vector-compose.yml.j2
+      - templates/vector.yaml.j2
+      - playbooks/services/deploy_vector.yaml
+
+  - name: dozzle
+    playbook: playbooks/services/deploy_dozzle.yaml
+    paths:
+      - templates/dozzle-compose.yml.j2
+      - templates/dozzle-agent-compose.yml.j2
+      - playbooks/services/deploy_dozzle.yaml
+
   - name: gatus
     playbook: playbooks/services/deploy_gatus.yaml
     paths:

@@ -1,0 +1,16 @@
+---
+- name: Deploy VictoriaLogs, vmalert and Alertmanager
+  hosts: arethusa
+  become: yes
+
+  roles:
+    - role: docker_service
+      vars:
+        service_name: victorialogs
+        compose_template: victorialogs-compose.yml.j2
+        config_files:
+          - src: vmalert.logs.rules.yml.j2
+            dest: logs.rules.yml
+          - src: alertmanager.yml.j2
+            dest: alertmanager.yml
+        docker_compose_state: present

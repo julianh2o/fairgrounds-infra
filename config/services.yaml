@@ -224,6 +224,26 @@ services:
     stack: ntfy
     path: /opt/ntfy
 
+  - name: Logs
+    description: VictoriaLogs search for every VM's container logs and journal
+    url: logs.julianverse.net
+    type: webapp
+    group: infrastructure
+    machine: 10.10.0.14
+    port: 9428
+    stack: victorialogs
+    path: /opt/victorialogs
+
+  - name: Dozzle
+    description: Live container logs across the VMs
+    url: dozzle.julianverse.net
+    type: webapp
+    group: infrastructure
+    machine: 10.10.0.14
+    port: 8095
+    stack: dozzle
+    path: /opt/dozzle
+
   - name: Gatus
     description: Uptime monitoring and status page
     url: gatus.julianverse.net

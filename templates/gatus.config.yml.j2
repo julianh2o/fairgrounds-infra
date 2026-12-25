@@ -162,6 +162,30 @@ endpoints:
       - type: ntfy
         description: "A filesystem is read-only, erroring or under 10% free - check Prometheus for which host"
 
+{# Every VM ships its journal, so each one must show up in the last 10 minutes. #}
+  - name: "Logs ingesting"
+    group: monitoring
+    url: "http://{{ hostvars['arethusa'].ansible_host }}:9428/select/logsql/stats_query?query={{ '_time:10m | stats by (host) count() as lines' | urlencode }}"
+    interval: 5m
+    conditions:
+      - "[STATUS] == 200"
+      - "len([BODY].data.result) == {{ groups['vms'] | length }}"
+    alerts:
+      - type: ntfy
+        description: "A VM stopped shipping logs to VictoriaLogs (or VictoriaLogs is down)"
+
+  - name: "Log alerting"
+    group: monitoring
+    url: "http://{{ hostvars['arethusa'].ansible_host }}:8880/api/v1/rules"
+    interval: 5m
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].status == success"
+      - "len([BODY].data.groups) > 0"
+    alerts:
+      - type: ntfy
+        description: "vmalert is down or has no log rules loaded"
+
   - name: "Hookery scheduler"
     group: monitoring
     url: "http://{{ hostvars['daphne'].ansible_host }}:8099/"

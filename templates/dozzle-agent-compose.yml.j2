@@ -1,0 +1,14 @@
+services:
+  dozzle-agent:
+    image: amir20/dozzle:v11.6.6
+    container_name: dozzle-agent
+    restart: always
+    command: agent
+    environment:
+      - DOZZLE_HOSTNAME={{ inventory_hostname }}
+      - DOZZLE_NO_ANALYTICS=true
+    mem_limit: 64m
+    ports:
+      - 7007:7007
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro

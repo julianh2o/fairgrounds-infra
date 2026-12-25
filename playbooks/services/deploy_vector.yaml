@@ -1,0 +1,16 @@
+---
+- name: Deploy Vector log shipper
+  hosts: vms
+  become: yes
+
+  roles:
+    - role: docker_service
+      vars:
+        service_name: vector
+        compose_template: vector-compose.yml.j2
+        config_files:
+          - src: vector.yaml.j2
+            dest: vector.yaml
+        service_directories:
+          - data
+        docker_compose_state: present
