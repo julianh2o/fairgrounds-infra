@@ -16,4 +16,5 @@ comfy: off
 ollama:
   models: ["nemochonk-nano:iq4xs"]
   keep_alive: 1h
-expect: {}
+expect:
+  vram_gib: 18.6          # IQ4_XS at num_ctx 262144 (baked into the tag), 100% on GPU (Dec 24)
