@@ -4,6 +4,8 @@ services:
     ports:
       - 3000:3000
     restart: always
+    environment:
+      - GF_PLUGINS_PREINSTALL_SYNC=victoriametrics-logs-datasource
     volumes:
       - ./grafana.ini:/etc/grafana/grafana.ini
       - ./data:/var/lib/grafana

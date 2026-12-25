@@ -1,0 +1,20 @@
+# Log alerts from vmalert go to ntfy, using ntfy's built-in alertmanager template.
+route:
+  receiver: ntfy
+  group_by: [alertname, host, container, unit]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    - matchers: ['severity="critical"']
+      receiver: ntfy-urgent
+
+receivers:
+  - name: ntfy
+    webhook_configs:
+      - url: "http://{{ hostvars['daphne'].ansible_host }}:2586/homelab-logs?template=alertmanager"
+        send_resolved: true
+  - name: ntfy-urgent
+    webhook_configs:
+      - url: "http://{{ hostvars['daphne'].ansible_host }}:2586/homelab-logs?template=alertmanager&priority=high"
+        send_resolved: true

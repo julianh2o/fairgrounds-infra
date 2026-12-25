@@ -1,0 +1,22 @@
+---
+- name: Deploy Dozzle agents
+  hosts: vms
+  become: yes
+
+  roles:
+    - role: docker_service
+      vars:
+        service_name: dozzle-agent
+        compose_template: dozzle-agent-compose.yml.j2
+        docker_compose_state: present
+
+- name: Deploy Dozzle
+  hosts: arethusa
+  become: yes
+
+  roles:
+    - role: docker_service
+      vars:
+        service_name: dozzle
+        compose_template: dozzle-compose.yml.j2
+        docker_compose_state: present

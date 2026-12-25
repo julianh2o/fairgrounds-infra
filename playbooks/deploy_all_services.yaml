@@ -18,6 +18,15 @@
 - name: Deploy Grafana
   import_playbook: services/deploy_grafana.yaml
 
+- name: Deploy VictoriaLogs
+  import_playbook: services/deploy_victorialogs.yaml
+
+- name: Deploy Vector
+  import_playbook: services/deploy_vector.yaml
+
+- name: Deploy Dozzle
+  import_playbook: services/deploy_dozzle.yaml
+
 - name: Deploy Gatus
   import_playbook: services/deploy_gatus.yaml
 

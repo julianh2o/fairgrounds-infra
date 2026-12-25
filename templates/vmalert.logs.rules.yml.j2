@@ -1,0 +1,79 @@
+{# LogsQL alert rules, evaluated by vmalert against VictoriaLogs. Each query must end in
+   `fields <labels>, <one number>` so every row becomes exactly one alert.
+   The log stack's own containers are excluded: VictoriaLogs echoes rejected lines in its
+   warnings, which would make rules match themselves. Gatus watches the stack instead. #}
+{% raw %}
+groups:
+  - name: log-anomalies
+    type: vlogs
+    interval: 2m
+    rules:
+      # Errors in the last 10 minutes vs this container's own average 10 minutes over the past day.
+      - alert: LogErrorSpike
+        expr: >-
+          _time:1d level:in(error,critical) -container:in(victorialogs,vmalert,alertmanager,vector) -unit:"user@"*
+          | stats by (host, source, container, unit) count() if (_time:10m) as recent, count() as day
+          | math day / 144 as baseline, recent / (baseline + 1) as ratio
+          | filter recent:>=20 ratio:>=5
+          | fields host, source, container, unit, recent
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.host }} {{ $labels.container }}{{ $labels.unit }}: {{ $value }} errors in 10 min, 5x+ its usual rate"
+
+      # Something that hasn't logged a single error all week suddenly does.
+      - alert: NewErrorSource
+        expr: >-
+          _time:7d level:in(error,critical) -container:in(victorialogs,vmalert,alertmanager,vector) -unit:"user@"*
+          | stats by (host, source, container, unit) count() if (_time:15m) as recent, count() as week
+          | math week - recent as older
+          | filter recent:>=3 older:=0
+          | fields host, source, container, unit, recent
+        labels:
+          severity: info
+        annotations:
+          summary: "{{ $labels.host }} {{ $labels.container }}{{ $labels.unit }} started logging errors ({{ $value }} in 15 min, none in the week before)"
+
+      - alert: DiskFullInLogs
+        expr: >-
+          _time:10m i("No space left on device") -container:in(victorialogs,vmalert,alertmanager,vector) -unit:"user@"*
+          | stats by (host, source, container, unit) count() as hits
+          | fields host, source, container, unit, hits
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.host }} {{ $labels.container }}{{ $labels.unit }}: \"No space left on device\" ({{ $value }}x in 10 min)"
+
+      - alert: OOMKill
+        expr: >-
+          _time:10m source:journal unit:kernel ("invoked oom-killer" OR "Out of memory: Killed process")
+          | stats by (host) count() as hits
+          | fields host, hits
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.host }}: the kernel OOM killer ran ({{ $value }} lines in 10 min)"
+
+      # The 2026-11-26 power blip: VMs booted before TrueNAS and the CIFS shares never mounted.
+      - alert: NasMountErrors
+        expr: >-
+          _time:10m source:journal unit:kernel i("CIFS") ("VFS" OR "Host is down" OR "cifs_mount failed")
+          | stats by (host) count() as hits
+          | filter hits:>=3
+          | fields host, hits
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.host }}: {{ $value }} CIFS/NAS errors in 10 min, shares may be down"
+
+      - alert: SSHAuthFailures
+        expr: >-
+          _time:10m source:journal unit:in(ssh.service,sshd) ("Failed password" OR "Invalid user" OR "authentication failure")
+          | stats by (host) count() as hits
+          | filter hits:>=20
+          | fields host, hits
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.host }}: {{ $value }} failed SSH logins in 10 min"
+{% endraw %}

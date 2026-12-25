@@ -1,0 +1,13 @@
+services:
+  dozzle:
+    image: amir20/dozzle:v11.6.6
+    container_name: dozzle
+    restart: always
+    # No local socket: arethusa's containers come through its own agent like every other VM.
+    environment:
+      - DOZZLE_REMOTE_AGENT={% for h in groups['vms'] %}{{ hostvars[h].ansible_host }}:7007{{ ',' if not loop.last }}{% endfor %}
+
+      - DOZZLE_NO_ANALYTICS=true
+    mem_limit: 128m
+    ports:
+      - 8095:8080
