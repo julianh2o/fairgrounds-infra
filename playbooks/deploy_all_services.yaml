@@ -112,6 +112,9 @@
 - name: Deploy Bookwyrm
   import_playbook: services/deploy_bookwyrm.yaml
 
+- name: Deploy BittyBook
+  import_playbook: services/deploy_bittybook.yaml
+
 - name: Deploy Minecraft
   import_playbook: services/deploy_minecraft.yaml
 

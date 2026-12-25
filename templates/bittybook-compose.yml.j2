@@ -1,0 +1,30 @@
+services:
+  bittybook:
+    image: julianh2o/bittybook:latest
+    container_name: bittybook
+    restart: unless-stopped
+    ports:
+      - "2998:2999"
+    environment:
+      - NODE_ENV=production
+      - PORT=2999
+      - DATABASE_URL=file:./data/db.db
+      - BITTYBOOK_DATA_DIR=/app/data
+      # Uploads can be 20-50 MB EPUBs with images
+      - BITTYBOOK_MAX_UPLOAD_MB=100
+      # Summaries + ask-the-book run on Strata only (Qwen3.8-Flash-Next on kvasir). The app never
+      # starts/stops Strata; it probes /health and queues work while Strata is down.
+      - BITTYBOOK_BASE_URL=http://10.10.0.40:8080/v1
+      - BITTYBOOK_MODEL=qwen3.8-flash-next-unsloth-ud-q4_k_xl
+      - BITTYBOOK_API_KEY={{ strata_api_key }}
+      - BITTYBOOK_TIMEOUT=600
+      - BITTYBOOK_REASONING_EFFORT=low
+    volumes:
+      # SQLite DB, search index, uploaded EPUBs, covers
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:2999/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s

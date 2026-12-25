@@ -336,6 +336,12 @@ services:
       - templates/bookwyrm-readarr.json.j2
       - playbooks/services/deploy_bookwyrm.yaml
 
+  - name: bittybook
+    playbook: playbooks/services/deploy_bittybook.yaml
+    paths:
+      - templates/bittybook-compose.yml.j2
+      - playbooks/services/deploy_bittybook.yaml
+
   - name: deepseek
     playbook: playbooks/services/deploy_deepseek.yaml
     paths:
