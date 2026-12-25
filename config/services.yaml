@@ -314,6 +314,7 @@ services:
     group: ai
     machine: 10.10.0.40
     port: 8000
+    optional: true  # stopped and started around GPU jobs on purpose
 
   - name: Hindsight
     description: Iris's long-term memory (Hindsight control plane)
@@ -322,6 +323,7 @@ services:
     group: ai
     machine: 10.10.0.40
     port: 9999
+    alert_failure_threshold: 5  # rides out kvasir reboots
 
   - name: Iris
     description: Iris's scratch pad board (notes, drops, docs)
@@ -463,6 +465,8 @@ services:
     group: media
     machine: 10.10.0.11
     port: 20630
+    alert_failure_threshold: 10  # the UI stalls while a big download pegs metis' disk
+    check_timeout: 30s
     stack: myflix
     path: /opt/myflix
 
