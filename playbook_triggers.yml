@@ -63,6 +63,12 @@ services:
       - templates/partyfoal-compose.yml.j2
       - playbooks/services/deploy_partyfoal.yaml
 
+  - name: vcard
+    playbook: playbooks/services/deploy_vcard.yaml
+    paths:
+      - templates/vcard-compose.yml.j2
+      - playbooks/services/deploy_vcard.yaml
+
   - name: bawdy_basecamp
     playbook: playbooks/services/deploy_bawdy_basecamp.yaml
     paths:

@@ -30,6 +30,18 @@ services:
     stack: bawdy-basecamp
     path: /opt/bawdy-basecamp
 
+  - name: VCard
+    description: Shareable address book with list-based visibility (CardDAV at /dav)
+    icon: vcard.svg
+    url: vcard.bawdyshop.space
+    access: public
+    type: webapp
+    group: custom
+    machine: 10.10.0.11
+    port: 2056
+    stack: vcard
+    path: /opt/vcard
+
   # ============================================================================
   # julianhartline.com
   # ============================================================================
