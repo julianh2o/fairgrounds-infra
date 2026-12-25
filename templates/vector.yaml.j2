@@ -42,7 +42,9 @@ transforms:
     inputs: [journal]
     source: |
       levels = ["emerg", "alert", "critical", "error", "warn", "notice", "info", "debug"]
-      p = to_int(.PRIORITY) ?? 6
+      # to_int(null) is 0 ("emerg"), so a line without PRIORITY must default explicitly.
+      p = 6
+      if exists(.PRIORITY) { p = to_int(.PRIORITY) ?? 6 }
       . = {
         "timestamp": .timestamp,
         "message": to_string(.message) ?? "",
@@ -57,6 +59,12 @@ transforms:
     inputs: [docker_shaped, journal_shaped]
     source: |
       l = .level
+      # pino (Node) logs numeric levels.
+      if l == "10" || l == "20" { .level = "debug" }
+      if l == "30" { .level = "info" }
+      if l == "40" { .level = "warn" }
+      if l == "50" { .level = "error" }
+      if l == "60" { .level = "critical" }
       if l == "err" || l == "eror" { .level = "error" }
       if l == "warning" { .level = "warn" }
       if l == "crit" { .level = "critical" }
