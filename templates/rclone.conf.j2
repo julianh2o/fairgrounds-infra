@@ -2,4 +2,7 @@
 type = b2
 account = {{ backblaze_account_id }}
 key = {{ backblaze_api_key }}
-upload_concurrency = 8
+# Multipart chunks sit in RAM: up to --transfers (8) x upload_concurrency x chunk_size.
+# 8 x 2 x 48Mi = 768Mi worst case, inside sync-store's 1536m cap (8 x 8 x 96Mi OOM-killed it).
+upload_concurrency = 2
+chunk_size = 48Mi
