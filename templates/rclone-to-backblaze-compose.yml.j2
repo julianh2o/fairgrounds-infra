@@ -34,7 +34,8 @@ services:
       - GATUS_URL=http://{{ hostvars['europa'].ansible_host }}:8088
       - GATUS_KEY=backups_b2-store
       - GATUS_TOKEN={{ gatus_push_token }}
-    mem_limit: 768m
+    # Store's tree is far larger than photos'; rclone was OOM-killed at ~711 MB on the 768m cap (Dec 25).
+    mem_limit: 1536m
     volumes:
       - /mnt/Store:/data:ro
       - ./rclone.conf:/config/rclone/rclone.conf:ro
