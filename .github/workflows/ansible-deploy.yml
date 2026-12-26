@@ -95,11 +95,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-pip
-          pip3 install ansible
+          pip3 install ansible==15.1.0
 
-      - name: Install Ansible Galaxy requirements
+      # No Galaxy: collections are bundled with the pinned ansible package, roles come from GitHub
+      - name: Install Ansible roles
         run: |
-          ansible-galaxy collection install -r requirements.yaml
           ansible-galaxy role install -r requirements.yaml -p ~/.ansible/roles
 
       - name: Setup SSH for Ansible

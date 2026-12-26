@@ -1,3 +1,6 @@
+# CI installs nothing from Ansible Galaxy (it goes down often enough to fail deploys).
+# The collections below ship inside the pinned `ansible` pip package in ansible-deploy.yml,
+# so bumping that pin is how they get updated. Roles come straight from GitHub.
 collections:
   - name: grafana.grafana
   - name: ansible.posix
@@ -6,3 +9,6 @@ collections:
 
 roles:
   - name: geerlingguy.node_exporter
+    src: https://github.com/geerlingguy/ansible-role-node_exporter.git
+    scm: git
+    version: 2.2.0
