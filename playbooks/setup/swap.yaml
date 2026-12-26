@@ -2,6 +2,7 @@
 # Swap file for VMs that set `swap_size_gb` in inventory.yaml (hosts without it are skipped).
 # Why: arethusa (8 GB, no swap) hit the OOM killer on 2026-12-12 when a big `yarn typecheck`
 # ran next to the Hermes gateway; the gateway stalled ~6 min and dropped its clients.
+# daphne and europa got 1 GB each in Dec 2026 (no swap, spikes went straight to OOM).
 # Swap here is a cushion, not extra RAM: swappiness 10 keeps it unused until RAM runs out.
 #
 # Run: ./run setup swap            (all VMs with swap_size_gb)

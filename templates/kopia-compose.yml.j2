@@ -4,6 +4,7 @@ services:
     hostname: kopia
     container_name: kopia
     restart: unless-stopped
+    mem_limit: 1536m
     ports:
       - "51515:51515"
     command:

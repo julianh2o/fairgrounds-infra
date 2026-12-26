@@ -3,6 +3,7 @@ services:
     image: moelin/deepseek-harness:latest
     container_name: deepseek-harness
     restart: unless-stopped
+    mem_limit: 768m
     ports:
       - "8086:8080"
       - "3080:3080"

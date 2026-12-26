@@ -57,6 +57,7 @@ services:
       - ./sabnzbd_config:/config
       - /mnt/Media/downloads:/downloads
     restart: unless-stopped
+    mem_limit: 1g
   ombi:
     image: lscr.io/linuxserver/ombi:v4.53.10-ls281
     container_name: ombi
@@ -86,6 +87,7 @@ services:
       - ./qbittorrent_config:/config
       - /mnt/Media/downloads:/downloads
     restart: always
+    mem_limit: 1g
   hydra2:
     image: lscr.io/linuxserver/nzbhydra2:v9.5.0-ls120
     container_name: hydra2
@@ -260,7 +262,7 @@ services:
     hostname: rreading-glasses
     entrypoint: ["/main", "serve"]
     restart: unless-stopped
-    mem_limit: 128m
+    mem_limit: 256m  # peaks ~125 MB; was OOM-killed 3x at 128m
     environment:
       HARDCOVER_AUTH: {{ rreading_glasses_hardcover_auth }}
       POSTGRES_HOST: rreading-glasses-db
