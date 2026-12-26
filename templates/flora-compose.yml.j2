@@ -12,4 +12,6 @@ services:
       # SQLite stays on local disk; renders, configs and workflows live on Store
       - ./data:/data
       - /mnt/Store/Flora:/store/Flora
+    # leaked to 2.1 GB on 2026-12-26 and took metis down; cap it so Docker OOM-kills flora instead
+    mem_limit: 768m
     restart: unless-stopped
