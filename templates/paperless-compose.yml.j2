@@ -18,6 +18,7 @@ services:
     image: ghcr.io/paperless-ngx/paperless-ngx:latest
     container_name: paperless
     restart: unless-stopped
+    mem_limit: 1g
     depends_on:
       - db
       - broker

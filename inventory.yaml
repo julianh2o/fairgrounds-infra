@@ -20,10 +20,12 @@ vms:
       ansible_host: 10.10.0.12
       exporter_port: 9100
       description: Lightweight and high-availability services
+      swap_size_gb: 1  # cushion only; no swap before Dec 2026
     daphne:
       ansible_host: 10.10.0.13
       exporter_port: 9100
       description: File and tracking services
+      swap_size_gb: 1  # cushion only; 4 GB VM, free RAM trending down Dec 2026
     arethusa:
       ansible_host: 10.10.0.14
       exporter_port: 9100
