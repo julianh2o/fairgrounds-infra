@@ -17,6 +17,9 @@ services:
     image: julianh2o/scanly:latest
     container_name: scanly-worker
     command: ["scanly", "worker"]
+    # the image's healthcheck probes the web API, which the worker doesn't serve
+    healthcheck:
+      disable: true
     volumes:
       - ./data:/data
       - /mnt/Store:/mnt/Store:ro
