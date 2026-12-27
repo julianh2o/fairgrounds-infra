@@ -32,7 +32,8 @@ services:
       - ASSISTANT_DISPLAY_NAME=Qwen Abliterated 48k
       - ASSISTANT_REASONING_EFFORT=low
       - STRATA_BASE_URL=http://10.10.0.40:8080/v1
-      - STRATA_MODEL=qwen3.8-flash-next-q2_0
+      # Family name: bawdy-esp32 matches it to whichever quant Strata has loaded (Strata rejects other quants' ids)
+      - STRATA_MODEL=qwen3.8-flash-next
       - STRATA_DISPLAY_NAME=Qwen3.8 Flash Next (Strata)
       - STRATA_API_KEY={{ strata_api_key }}
       # Dashboard (/): drives HA bulbs server-side; the token never reaches the browser
