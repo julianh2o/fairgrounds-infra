@@ -1,0 +1,26 @@
+services:
+  scanly-web:
+    image: julianh2o/scanly:latest
+    container_name: scanly-web
+    command: ["scanly", "serve", "--host", "0.0.0.0"]
+    ports:
+      - "2057:2057"
+    volumes:
+      # Index DB + thumbnails on local disk; NAS shares read-only
+      - ./data:/data
+      - /mnt/Store:/mnt/Store:ro
+      - /mnt/Media:/mnt/Media:ro
+    mem_limit: 384m
+    restart: unless-stopped
+
+  scanly-worker:
+    image: julianh2o/scanly:latest
+    container_name: scanly-worker
+    command: ["scanly", "worker"]
+    volumes:
+      - ./data:/data
+      - /mnt/Store:/mnt/Store:ro
+      - /mnt/Media:/mnt/Media:ro
+    # metis has no swap and little headroom: the cap makes Docker kill the worker, not the VM
+    mem_limit: 1g
+    restart: unless-stopped
