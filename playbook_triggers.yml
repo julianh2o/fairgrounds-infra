@@ -95,6 +95,12 @@ services:
       - templates/flora-compose.yml.j2
       - playbooks/services/deploy_flora.yaml
 
+  - name: scanly
+    playbook: playbooks/services/deploy_scanly.yaml
+    paths:
+      - templates/scanly-compose.yml.j2
+      - playbooks/services/deploy_scanly.yaml
+
   - name: postly
     playbook: playbooks/services/deploy_postly.yaml
     paths:

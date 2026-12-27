@@ -1,0 +1,14 @@
+---
+- name: Deploy Scanly
+  hosts: metis
+  become: yes
+
+  roles:
+    - role: docker_service
+      vars:
+        service_name: scanly
+        compose_template: scanly-compose.yml.j2
+        service_directories:
+          - path: data
+            mode: "0777"
+        docker_compose_state: present

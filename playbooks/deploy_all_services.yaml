@@ -58,6 +58,9 @@
 - name: Deploy Flora
   import_playbook: services/deploy_flora.yaml
 
+- name: Deploy Scanly
+  import_playbook: services/deploy_scanly.yaml
+
 - name: Deploy Postly
   import_playbook: services/deploy_postly.yaml
 
