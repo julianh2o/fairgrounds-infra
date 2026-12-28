@@ -34,6 +34,10 @@ services:
       - GATUS_URL=http://{{ hostvars['europa'].ansible_host }}:8088
       - GATUS_KEY=backups_b2-store
       - GATUS_TOKEN={{ gatus_push_token }}
+      # AI Models (open-archive weights, Strata packs) are re-downloadable and ~5.4 TB; they filled the
+      # B2 cap on Dec 27 and are moving to the Media share, which isn't cloud-backed. rclone reads this
+      # env var as --exclude; excluded paths are also left alone on the bucket side (no deletes).
+      - RCLONE_EXCLUDE=/AI Models/**
     # Store's tree is far larger than photos'; rclone was OOM-killed at ~711 MB on the 768m cap (Dec 25).
     mem_limit: 1536m
     volumes:
