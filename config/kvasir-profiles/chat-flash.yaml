@@ -3,7 +3,7 @@
 # including the hand-added refusal projection, --kv-grow and the 1600 MiB reserve deploy_strata.yaml adds.
 # This is today's broker idle default (Comfy + Strata).
 name: chat-flash
-title: Flash-Next chat + Comfy
+title: Qwen3.8 Flash Next + Comfy
 about: Qwen3.8 Flash-Next UD-Q4_K_XL (abliterated) with ComfyUI idling beside it. Comfy renders still need a swap.
 strata:
   served_name: qwen3.8-flash-next-unsloth-ud-q4_k_xl
