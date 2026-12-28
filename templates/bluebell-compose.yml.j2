@@ -14,6 +14,9 @@ services:
       - WEBAUTHN_RP_ID=bluebell.julianverse.net
       - WEBAUTHN_ORIGIN=https://bluebell.julianverse.net
       - SYNC_INTERVAL_MS=10000
+      # VCard address book (thread info + Friends sheet). Read token from VCard Settings; empty = feature off.
+      - VCARD_URL=https://vcard.bawdyshop.space
+      - VCARD_TOKEN={{ bluebell_vcard_token | default('') }}
     volumes:
       - ./data:/app/data
     restart: unless-stopped
