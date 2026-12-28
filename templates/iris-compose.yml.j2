@@ -27,6 +27,10 @@ services:
       - IRIS_SNAP_URL=${IRIS_SNAP_URL:-ws://10.10.0.10:8000/v1/realtime}
       - IRIS_SNAP_HTTP=${IRIS_SNAP_HTTP:-http://10.10.0.10:8000}
       - IRIS_SNAP_VOICE=${IRIS_SNAP_VOICE:-}
+      # Optional: only the Flash voice Tracker tools; use a dedicated read-only Traccar account.
+      - IRIS_SNAP_TRACCAR_TOKEN=${IRIS_SNAP_TRACCAR_TOKEN:-}
+      - IRIS_SNAP_TRACCAR_DEVICE_ID=${IRIS_SNAP_TRACCAR_DEVICE_ID:-}
+      - IRIS_SNAP_TRACCAR_URL=${IRIS_SNAP_TRACCAR_URL:-http://10.10.0.13:8082/}
       - IRIS_SNAP_BREATH=${IRIS_SNAP_BREATH:-1}
       - IRIS_SNAP_BREATH_GAP_MS=${IRIS_SNAP_BREATH_GAP_MS:-250}
       - IRIS_SNAP_HISTORY=${IRIS_SNAP_HISTORY:-2}
@@ -34,6 +38,7 @@ services:
       - IRIS_SNAP_BRAIN_PROVIDER=${IRIS_SNAP_BRAIN_PROVIDER:-strata}
       # Snapdragon layers (spec-snapdragon-layers, docs/snapdragon-deploy.md): the house map + L0 menu need HA, the L1
       # quick loop also needs Strata. Missing HA config keeps the old defer/act menu.
+      - IRIS_SNAP_HANDOFF_UPDATE_MS=${IRIS_SNAP_HANDOFF_UPDATE_MS:-15000}
       - IRIS_SNAP_LAYERS=${IRIS_SNAP_LAYERS:-1}
       - HASS_SERVER=${HASS_SERVER:-}
       - HASS_TOKEN=${HASS_TOKEN:-}
@@ -54,4 +59,6 @@ services:
       - /home/julian/.hermes:/hermes
       # clippy tab: the player streams original trip videos (clips.json paths are host paths under /mnt/Photos)
       - /mnt/Photos:/mnt/Photos:ro
+      # after dark tab (app/afterdark.js): streams the H3 videos; only paths listed in data/afterdark/index.json are served
+      - /mnt/Store/Video:/mnt/Store/Video:ro
     restart: unless-stopped
