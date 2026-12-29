@@ -238,9 +238,9 @@ endpoints:
       - type: discord
         description: "Hindsight recall is failing (often a crashed GPU embedder) - restart the hindsight container on kvasir"
 
-  {# TrueNAS's own alerts (SMART failures, degraded/full pools, ...). Gatus can't filter a
-     JSON array, so hookery's truenas_alerts hook does the level filter. Dismissing an alert
-     in the TrueNAS UI clears it here. #}
+{# TrueNAS's own alerts (SMART failures, degraded/full pools, ...). Gatus can't filter a
+   JSON array, so hookery's truenas_alerts hook does the level filter. Dismissing an alert
+   in the TrueNAS UI clears it here. #}
   - name: "TrueNAS alerts"
     group: hosts
     url: "http://{{ hostvars['daphne'].ansible_host }}:8099/truenas_alerts"
@@ -252,8 +252,12 @@ endpoints:
       - "[BODY].ok == true"
     alerts:
       - type: discord
+        failure-threshold: 1
+        send-on-resolved: true
         description: "TrueNAS has an active warning/critical alert (failing disk, pool health or space) - open TrueNAS > Alerts. Details: http://{{ hostvars['daphne'].ansible_host }}:8099/truenas_alerts"
       - type: ntfy
+        failure-threshold: 1
+        send-on-resolved: true
         description: "TrueNAS alert active - check TrueNAS > Alerts"
 
 {% for host in groups['vms'] + groups['linuxhosts'] + groups['truenasvms'] + groups['otherhosts'] %}
