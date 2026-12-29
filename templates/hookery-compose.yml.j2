@@ -7,6 +7,7 @@ services:
     environment:
       NTFY_URL: "http://{{ hostvars['daphne'].ansible_host }}:2586/hookery"
       DISCORD_WEBHOOK_URL: "{{ discord_alerts_webhook_url }}"
+      TRUENAS_API_KEY: "{{ truenas_api_key }}"
     ports:
       - "{{ hookery_port }}:{{ hookery_port }}"
     volumes:

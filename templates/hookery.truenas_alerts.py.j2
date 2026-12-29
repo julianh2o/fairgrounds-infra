@@ -1,0 +1,27 @@
+"""Active TrueNAS alerts at or above WARNING (failing disks, pool health/space, ...).
+
+Gatus polls /truenas_alerts and goes red when ok is false. TrueNAS's alert/list has no
+server-side filter, so the level filter lives here. A dismissed alert (dismiss it in the
+TrueNAS UI) stops counting. API errors raise -> 500 -> Gatus alerts on that too.
+"""
+import json
+import os
+import ssl
+import urllib.request
+
+URL = "https://{{ hostvars['truenas'].ansible_host }}/api/v2.0/alert/list"
+BAD = {"WARNING", "ERROR", "CRITICAL", "ALERT", "EMERGENCY"}
+# TrueNAS serves a self-signed cert on the LAN
+CTX = ssl._create_unverified_context()
+
+
+def run():
+    req = urllib.request.Request(URL, headers={"Authorization": "Bearer " + os.environ["TRUENAS_API_KEY"]})
+    with urllib.request.urlopen(req, timeout=30, context=CTX) as r:
+        alerts = json.load(r)
+    active = [a for a in alerts if not a.get("dismissed") and a.get("level") in BAD]
+    return {
+        "ok": not active,
+        "count": len(active),
+        "alerts": [{"level": a["level"], "klass": a.get("klass"), "text": a.get("formatted", "")[:300]} for a in active],
+    }

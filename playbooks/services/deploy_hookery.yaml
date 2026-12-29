@@ -26,4 +26,6 @@
             dest: hooks/photo_freshness.py
           - src: hookery.watchdog.py.j2
             dest: hooks/watchdog.py
+          - src: hookery.truenas_alerts.py.j2
+            dest: hooks/truenas_alerts.py
         docker_compose_state: present
