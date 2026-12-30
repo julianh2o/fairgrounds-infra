@@ -1,0 +1,27 @@
+# kvasir profile: what runs on the GPU. Schema + rules: config/kvasir-profiles/README.md
+# Meta Muse Glimmer 1.5 30B (dense 29.6B incl. a ~1.8B vision encoder, 52 layers, sliding-window attention
+# 3 local : 1 global, 2 KV heads, Apache 2.0, released 2026-12-18). Not a Strata family, so it uses the
+# Windows-side Ollama lane like chat-nemotron-nano. Needs Ollama >= 0.40.25 (kvasir: 0.40.26 since 2026-12-30).
+# Weights: `ollama pull muse-glimmer-1.5:30b` = Meta's INT4-Q4_K build (19 GB: model + vision projector +
+# DFlash-2 drafter, all used automatically). muse-glimmer-1.5:30b-128k is that tag with num_ctx 131072 baked in
+# (`/api/create` from the base, no extra disk). Hermes reads num_ctx from the tag, so the warm model and the
+# requests match and nothing reloads.
+# Why 128K and not more: the KV cache is tiny (256K = 3.3 GB), but at 256K the card sits at ~23.2 of 24.5 GB
+# with the desktop drawing, and once (not reproduced) a load ran prefill at ~480 tok/s instead of ~3.2K,
+# consistent with Windows spilling VRAM to shared memory. 128K leaves ~1.7 GB more headroom.
+# Dense model: every weight is read per token, so it must stay 100% on the GPU; a spill is a cliff.
+# Thinking defaults to xhigh in Ollama's renderer and a baked `think` parameter is ignored, so clients must
+# send reasoning_effort per request (Hermes: agent.reasoning_overrides -> medium).
+# Strata and ComfyUI off: the 4090 can't hold this beside either.
+# Measured 2026-12-30: decode 95-150 tok/s (drafter mean accept ~3.1), prefill ~3.1-3.5K tok/s,
+# needle recall 4/4 at 7K-170K, load ~10 s, tool calls OK over /v1, vision OK.
+name: chat-muse-glimmer
+title: Muse Glimmer 1.5 chat
+about: Meta Muse Glimmer 1.5 30B (dense, vision), Q4 on Ollama at 128K, whole model on GPU. Strata and ComfyUI off.
+strata: off
+comfy: off
+ollama:
+  models: ["muse-glimmer-1.5:30b-128k"]
+  keep_alive: 1h
+expect:
+  vram_gib: 20.2          # 128K tag, 100% on GPU: card 21.5 GB loaded minus ~0.9 GB desktop (2026-12-30)
