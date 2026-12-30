@@ -35,6 +35,8 @@ services:
       # Family name: bawdy-esp32 matches it to whichever quant Strata has loaded (Strata rejects other quants' ids)
       - STRATA_MODEL=qwen3.8-flash-next
       - STRATA_DISPLAY_NAME=Qwen3.8 Flash Next (Strata)
+      # Without this Flash Next thinks unbounded (22.5k tokens / 7.5 min on one pattern request)
+      - STRATA_REASONING_EFFORT=low
       - STRATA_API_KEY={{ strata_api_key }}
       # Dashboard (/): drives HA bulbs server-side; the token never reaches the browser
       - HA_URL=http://10.10.0.30:8123
