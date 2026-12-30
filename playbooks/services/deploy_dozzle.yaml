@@ -19,4 +19,6 @@
       vars:
         service_name: dozzle
         compose_template: dozzle-compose.yml.j2
+        service_directories:
+          - data
         docker_compose_state: present
