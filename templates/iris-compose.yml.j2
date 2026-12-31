@@ -61,4 +61,7 @@ services:
       - /mnt/Photos:/mnt/Photos:ro
       # after dark tab (app/afterdark.js): streams the H3 videos; only paths listed in data/afterdark/index.json are served
       - /mnt/Store/Video:/mnt/Store/Video:ro
+      # 3d tab (app/models3d.js): lists + serves Julian's models from S:\CAD; print jobs are written by the host-side
+      # print-3d script, never by the container
+      - /mnt/Store/CAD:/mnt/Store/CAD:ro
     restart: unless-stopped
