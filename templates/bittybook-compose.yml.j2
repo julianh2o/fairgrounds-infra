@@ -14,10 +14,11 @@ services:
       - BITTYBOOK_DATA_DIR=/app/data
       # Uploads can be 20-50 MB EPUBs with images
       - BITTYBOOK_MAX_UPLOAD_MB=100
-      # Summaries + ask-the-book run on Strata only (Qwen3.8-Flash-Next on kvasir). The app never
-      # starts/stops Strata; it probes /health and queues work while Strata is down.
-      - BITTYBOOK_BASE_URL=http://10.10.0.40:8080/v1
-      - BITTYBOOK_MODEL=qwen3.8-flash-next-unsloth-ud-q4_k_xl
+      # Summaries + ask-the-book run on Muse Glimmer 1.5 abliterated on kvasir's Ollama (the broker's home profile
+      # chat-muse-glimmer). The app never starts/stops anything; with no Strata /health it checks Ollama's /v1/models
+      # (bittybook PR #3) and queues work while the model is unavailable. Ollama ignores the key.
+      - BITTYBOOK_BASE_URL=http://10.10.0.40:11434/v1
+      - BITTYBOOK_MODEL=muse-glimmer-1.5-abliterated:30b-128k
       - BITTYBOOK_API_KEY={{ strata_api_key }}
       - BITTYBOOK_TIMEOUT=600
       - BITTYBOOK_REASONING_EFFORT=low

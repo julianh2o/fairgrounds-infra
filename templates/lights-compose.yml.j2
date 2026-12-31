@@ -24,20 +24,14 @@ services:
       - SEQUENCER_HOST=0.0.0.0
       - SEQUENCER_PORT=2060
       - ENGINE_URL=http://127.0.0.1:8765
-      # Pattern assistant: chat under the editor. Prefers Strata (Qwen3.8-Flash-Next on kvasir,
-      # github.com/Niko1221/Strata) when it's healthy, auto-falls back to the local Ollama model
-      # otherwise (qwen-abliterated-48k = huihui_ai/Qwen3.8-abliterated with a 48k context).
+      # Pattern assistant: chat under the editor. Muse Glimmer 1.5 abliterated on kvasir's Ollama (the broker's home
+      # profile chat-muse-glimmer), the only provider since 2026-12-31: no STRATA_* here, so bawdy-esp32 never prefers
+      # Strata (which is off whenever Glimmer holds the card). Glimmer thinks at xhigh unless told; low answers a
+      # pattern request in well under a minute.
       - ASSISTANT_BASE_URL=http://10.10.0.40:11434/v1
-      - ASSISTANT_MODEL=qwen-abliterated-48k
-      - ASSISTANT_DISPLAY_NAME=Qwen Abliterated 48k
+      - ASSISTANT_MODEL=muse-glimmer-1.5-abliterated:30b-128k
+      - ASSISTANT_DISPLAY_NAME=Muse Glimmer (abliterated)
       - ASSISTANT_REASONING_EFFORT=low
-      - STRATA_BASE_URL=http://10.10.0.40:8080/v1
-      # Family name: bawdy-esp32 matches it to whichever quant Strata has loaded (Strata rejects other quants' ids)
-      - STRATA_MODEL=qwen3.8-flash-next
-      - STRATA_DISPLAY_NAME=Qwen3.8 Flash Next (Strata)
-      # Without this Flash Next thinks unbounded (22.5k tokens / 7.5 min on one pattern request)
-      - STRATA_REASONING_EFFORT=low
-      - STRATA_API_KEY={{ strata_api_key }}
       # Dashboard (/): drives HA bulbs server-side; the token never reaches the browser
       - HA_URL=http://10.10.0.30:8123
       - HA_TOKEN={{ lights_homeassistant_token }}
