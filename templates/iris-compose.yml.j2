@@ -34,15 +34,19 @@ services:
       - IRIS_SNAP_BREATH=${IRIS_SNAP_BREATH:-1}
       - IRIS_SNAP_BREATH_GAP_MS=${IRIS_SNAP_BREATH_GAP_MS:-250}
       - IRIS_SNAP_HISTORY=${IRIS_SNAP_HISTORY:-2}
-      - IRIS_SNAP_BRAIN_MODEL=${IRIS_SNAP_BRAIN_MODEL:-qwen3.8-flash-next-unsloth-ud-q4_k_xl}
-      - IRIS_SNAP_BRAIN_PROVIDER=${IRIS_SNAP_BRAIN_PROVIDER:-strata}
+      - IRIS_SNAP_BRAIN_MODEL=${IRIS_SNAP_BRAIN_MODEL:-muse-glimmer-1.5-abliterated:30b-128k}
+      - IRIS_SNAP_BRAIN_PROVIDER=${IRIS_SNAP_BRAIN_PROVIDER:-kvasir-ollama}
       # Snapdragon layers (spec-snapdragon-layers, docs/snapdragon-deploy.md): the house map + L0 menu need HA, the L1
       # quick loop also needs Strata. Missing HA config keeps the old defer/act menu.
       - IRIS_SNAP_HANDOFF_UPDATE_MS=${IRIS_SNAP_HANDOFF_UPDATE_MS:-15000}
       - IRIS_SNAP_LAYERS=${IRIS_SNAP_LAYERS:-1}
       - HASS_SERVER=${HASS_SERVER:-}
       - HASS_TOKEN=${HASS_TOKEN:-}
-      - IRIS_STRATA_URL=${IRIS_STRATA_URL:-http://10.10.0.40:8080}
+      # the board's direct local-model calls (Snapdragon L1 quick lane + learn drafts; the sorter goes through Hermes, see
+      # data/models.json): Muse Glimmer abliterated on kvasir's Ollama, the broker's home profile. Ollama ignores
+      # STRATA_API_KEY, which still has to be set for the quick lane to switch on. The names are historical.
+      - IRIS_STRATA_URL=${IRIS_STRATA_URL:-http://10.10.0.40:11434}
+      - IRIS_STRATA_MODEL=${IRIS_STRATA_MODEL:-muse-glimmer-1.5-abliterated:30b-128k}
       - STRATA_API_KEY=${STRATA_API_KEY:-}
       - IRIS_LIGHTD_URL=${IRIS_LIGHTD_URL:-https://lights.julianverse.net/engine/api}
       # the agent path's speech to text: empty = whisper-1; once set, a failing local endpoint is a visible error
