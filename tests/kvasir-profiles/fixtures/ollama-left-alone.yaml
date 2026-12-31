@@ -1,0 +1,8 @@
+# Test fixture (tests/kvasir-profiles/test_kvasir_profile.py), not a deployed profile.
+# The shape the retired `vision` profile had: Strata off, one Ollama model, ComfyUI left out (= left alone).
+name: ollama-left-alone
+title: Ollama only, Comfy left alone
+about: Fixture. Strata off, a small Ollama model warm, ComfyUI left as it is.
+strata: off
+ollama:
+  models: ["qwen3-vl:8b-instruct"]

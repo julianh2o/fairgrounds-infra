@@ -17,13 +17,13 @@
     kvasir_profile_src: "{{ playbook_dir }}/../../config/kvasir-profiles"
     # Strata has no chat-template flag: it reads <tokenizer dir>/chat_template.jinja. A profile that needs a
     # different template points `tokenizer` at a copy of the pack's dir with the template swapped in.
-    strata_custom_tokenizers:
-      - from: /opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer
-        to: /opt/strata/data/packs/qwen4-35b-a3b-balanced-rp/tokenizer
-        template: ../../files/strata-templates/qwen4-jailbreak/chat_template.jinja
-      - from: /opt/strata/data/packs/hy4-flash-q4_k_m_mtp_q8_0_prune25/tokenizer
-        to: /opt/strata/data/packs/hy4-flash-q4_k_m_mtp_q8_0_prune25-rp/tokenizer
-        template: ../../files/strata-templates/hy4-flash-gguf-rp/chat_template.jinja
+    # Entry: {from: <pack>/tokenizer, to: <new dir>/tokenizer, template: ../../files/strata-templates/<x>/chat_template.jinja}
+    # None in use today (chat-qwen4-rp and chat-hy4-gguf-rp used it until they were retired).
+    strata_custom_tokenizers: []
+    # tokenizer copies left behind by retired profiles; removed so nothing stale sits next to the packs
+    strata_retired_tokenizer_dirs:
+      - /opt/strata/data/packs/qwen4-35b-a3b-balanced-rp
+      - /opt/strata/data/packs/hy4-flash-q4_k_m_mtp_q8_0_prune25-rp
 
   tasks:
     - name: Install PyYAML for kvasir-profile
@@ -104,6 +104,12 @@
       loop: "{{ strata_custom_tokenizers }}"
       loop_control:
         label: "{{ item.to }}/chat_template.jinja"
+
+    - name: Remove retired custom tokenizer dirs
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ strata_retired_tokenizer_dirs }}"
 
     - name: Clear the staging dir
       file:

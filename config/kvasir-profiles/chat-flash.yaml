@@ -1,7 +1,7 @@
 # kvasir profile: what runs on the GPU. Schema + rules: config/kvasir-profiles/README.md
 # Values copied from setup's run config /opt/strata/src/terminal/strata-unsloth-ud-q4_k_xl.json (Dec 6),
 # including the hand-added refusal projection, --kv-grow and the 1600 MiB reserve deploy_strata.yaml adds.
-# This is today's broker idle default (Comfy + Strata).
+# Flash-Next with ComfyUI idling beside it (Comfy + Strata). The broker's idle home is chat-muse-glimmer.
 name: chat-flash
 title: Qwen3.8 Flash Next + Comfy
 about: Qwen3.8 Flash-Next UD-Q4_K_XL (abliterated) with ComfyUI idling beside it. Comfy renders still need a swap.

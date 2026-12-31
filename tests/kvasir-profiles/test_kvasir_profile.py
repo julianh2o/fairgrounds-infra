@@ -22,6 +22,8 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 PROFILES = os.path.join(REPO, "config", "kvasir-profiles")
 FLAGS = os.path.join(HERE, "serve-flags-v0.2.28.json")
 BAD = os.path.join(HERE, "bad-qwen4.yaml")
+FIXTURES = os.path.join(HERE, "fixtures")
+FIXTURE = os.path.join(FIXTURES, "ollama-left-alone.yaml")  # Ollama only, ComfyUI left out (the retired vision profile's shape)
 
 
 def load_kp():
@@ -52,7 +54,7 @@ class FakeKvasir(unittest.TestCase):
         kp.ROOT = self.root
         kp.PROFILE_DIR = PROFILES
         wanted = []
-        for path in REAL:
+        for path in REAL + [FIXTURE]:
             p = kp.load_file(path)
             s = p.get("strata")
             if s:
@@ -83,10 +85,10 @@ class FakeKvasir(unittest.TestCase):
 
 class TestRealProfiles(FakeKvasir):
     def test_the_premade_profiles_validate(self):
-        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-hy4-gguf", "chat-hy4-gguf-rp", "chat-muse-glimmer", "chat-nemotron-nano", "chat-qwen4", "chat-qwen4-rp", "chat-qwen4-rp-comfy", "render", "vision"])
+        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-muse-glimmer", "chat-qwen4", "render"])
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out.count("ok   "), 10, out)
+        self.assertEqual(out.count("ok   "), 4, out)
 
     def test_the_bad_profile_fails_loudly(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, BAD)
@@ -97,7 +99,7 @@ class TestRealProfiles(FakeKvasir):
     def test_one_bad_file_fails_the_whole_set(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL, BAD)
         self.assertEqual(rc, 1)
-        self.assertIn("1 of 11 profile(s) failed", out)
+        self.assertIn("1 of 5 profile(s) failed", out)
 
     def test_missing_files_and_engine(self):
         os.remove(self.root + "/opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer")
@@ -109,15 +111,21 @@ class TestRealProfiles(FakeKvasir):
 
     def test_unpulled_ollama_model(self):
         os.remove(self.root + os.path.join(kp.OLLAMA_MODELS, "manifests/registry.ollama.ai/library/qwen3-vl/8b-instruct"))
-        rc, out, _ = run("validate", "--flags-json", FLAGS, os.path.join(PROFILES, "vision.yaml"))
+        rc, out, _ = run("validate", "--flags-json", FLAGS, FIXTURE)
         self.assertEqual(rc, 1)
         self.assertIn("ollama model qwen3-vl:8b-instruct isn't pulled", out)
+
+    def test_unpulled_glimmer(self):
+        os.remove(self.root + os.path.join(kp.OLLAMA_MODELS, "manifests/registry.ollama.ai/library/muse-glimmer-1.5/30b-128k"))
+        rc, out, _ = run("validate", "--flags-json", FLAGS, os.path.join(PROFILES, "chat-muse-glimmer.yaml"))
+        self.assertEqual(rc, 1)
+        self.assertIn("ollama model muse-glimmer-1.5:30b-128k isn't pulled", out)
 
     def test_manifests_v2_also_counts_as_pulled(self):
         """Ollama >=0.40 writes <store>/manifests-v2/ollama.com/library/<name>/<tag> on create."""
         os.remove(self.root + os.path.join(kp.OLLAMA_MODELS, "manifests/registry.ollama.ai/library/qwen3-vl/8b-instruct"))
         self.touch(os.path.join(kp.OLLAMA_MODELS, "manifests-v2/ollama.com/library/qwen3-vl/8b-instruct"))
-        rc, out, _ = run("validate", "--flags-json", FLAGS, os.path.join(PROFILES, "vision.yaml"))
+        rc, out, _ = run("validate", "--flags-json", FLAGS, FIXTURE)
         self.assertEqual(rc, 0, out)
 
     def test_render_qwen4_matches_setups_run_config(self):
@@ -147,53 +155,21 @@ class TestRealProfiles(FakeKvasir):
         self.assertEqual(rc, 0)
         d = json.loads(out)
         by = {p["name"]: p for p in d["profiles"]}
-        self.assertEqual(sorted(by), ["chat-flash", "chat-hy4-gguf", "chat-hy4-gguf-rp", "chat-muse-glimmer", "chat-nemotron-nano", "chat-qwen4", "chat-qwen4-rp", "chat-qwen4-rp-comfy", "render", "vision"])
+        self.assertEqual(sorted(by), ["chat-flash", "chat-muse-glimmer", "chat-qwen4", "render"])
         self.assertEqual(by["chat-qwen4"]["strata"]["served_name"], "qwen4-35b-a3b-balanced")
         self.assertIs(by["chat-qwen4"]["comfy"], False)
         self.assertIs(by["render"]["strata"], False)
-        self.assertIsNone(by["vision"]["comfy"], "left out = left alone")
-        self.assertEqual(by["vision"]["ollama"]["models"], ["qwen3-vl:8b-instruct"])
+        self.assertEqual(by["chat-muse-glimmer"]["ollama"]["models"], ["muse-glimmer-1.5:30b-128k"])
+        self.assertIs(by["chat-muse-glimmer"]["comfy"], False)
         self.assertEqual(by["chat-qwen4"]["expect"]["vram_gib"], 23.1)
 
-
-class TestCustomTemplate(FakeKvasir):
-    """chat-qwen4-rp: same engine as chat-qwen4, its own tokenizer dir (deploy_kvasir_profiles.yaml builds it)."""
-
-    TEMPLATE = os.path.join(os.path.dirname(PROFILES), "..", "files", "strata-templates", "qwen4-jailbreak", "chat_template.jinja")
-
-    def test_only_the_tokenizer_differs(self):
-        base, rp = kp.render(kp.load("chat-qwen4")), kp.render(kp.load("chat-qwen4-rp"))
-        self.assertEqual(rp["tokenizer"], "/opt/strata/data/packs/qwen4-35b-a3b-balanced-rp/tokenizer")
-        for k in set(base) | set(rp):
-            if k not in ("tokenizer", "log"):
-                self.assertEqual(base.get(k), rp.get(k), k)
-
-    def test_template_keeps_what_strata_sniffs(self):
-        # serve picks the Qwen4 dialect + output parser from the template text; losing either breaks effort and tool calls
-        with open(self.TEMPLATE, encoding="utf-8") as f:
-            src = f.read()
-        self.assertIn("Reasoning effort is set to", src)
-        self.assertIn("<tool_call>", src)
-        self.assertIn("<function=", src)
-        self.assertIn("effective_jailbreak", src)
-
-
-class TestHy4Gguf(FakeKvasir):
-    TEMPLATE = os.path.join(os.path.dirname(PROFILES), "..", "files", "strata-templates", "hy4-flash-gguf-rp", "chat_template.jinja")
-
-    def test_gguf_rp_only_swaps_the_tokenizer(self):
-        base, rp = kp.render(kp.load("chat-hy4-gguf")), kp.render(kp.load("chat-hy4-gguf-rp"))
-        self.assertEqual(base["exe"], "/opt/strata/src/terminal/engine/strata")
-        self.assertEqual(base["env"]["STRATA_HY4_FLASH_CPU_WORKERS"], "15")
-        for k in set(base) | set(rp):
-            if k not in ("tokenizer", "log"):
-                self.assertEqual(base.get(k), rp.get(k), k)
-
-    def test_gguf_rp_template_uses_the_gguf_suffix(self):
-        with open(self.TEMPLATE, encoding="utf-8") as f:
-            src = f.read()
-        self.assertIn("set HYTK = ':6124c78e'", src)
-        self.assertIn("effective_jailbreak", src)
+    def test_left_out_is_left_alone(self):
+        kp.PROFILE_DIR = FIXTURES
+        rc, out, _ = run("list")
+        self.assertEqual(rc, 0)
+        by = {p["name"]: p for p in json.loads(out)["profiles"]}
+        self.assertIsNone(by["ollama-left-alone"]["comfy"], "left out = left alone")
+        self.assertEqual(by["ollama-left-alone"]["ollama"]["models"], ["qwen3-vl:8b-instruct"])
 
 
 class TestSchema(unittest.TestCase):
@@ -244,14 +220,25 @@ class TestApplyDryRun(FakeKvasir):
                                  "would: systemctl enable --quiet strata", "would: systemctl start strata", "would apply chat-qwen4"])
         self.assertIn("outside strata.service is running (pid 8332, port 8081)", out)
 
-    def test_plan_to_vision(self):
+    def test_plan_to_ollama_only_leaves_comfy(self):
+        kp.PROFILE_DIR = FIXTURES
         kp.live = lambda: {"strata": {"active": True, "served": "x"}, "comfy": {"up": True}, "ollama": {"up": False, "loaded": []}}
         kp.strays = lambda: []
-        rc, out, _ = run("apply", "vision", "--dry-run")
+        rc, out, _ = run("apply", "ollama-left-alone", "--dry-run")
         self.assertEqual(rc, 0, out)
         self.assertEqual([l for l in out.splitlines() if l.startswith("would")],
                          ["would: systemctl stop strata", "would: systemctl disable --quiet strata", "would: ollama start",
-                          "would: warm ollama qwen3-vl:8b-instruct", "would apply vision"])
+                          "would: warm ollama qwen3-vl:8b-instruct", "would apply ollama-left-alone"])
+
+    def test_plan_from_flash_plus_comfy_to_glimmer(self):
+        kp.live = lambda: {"strata": {"active": True, "served": "qwen3.8-flash-next-unsloth-ud-q4_k_xl"}, "comfy": {"up": True},
+                           "ollama": {"up": False, "loaded": []}}
+        kp.strays = lambda: []
+        rc, out, _ = run("apply", "chat-muse-glimmer", "--dry-run")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([l for l in out.splitlines() if l.startswith("would")],
+                         ["would: systemctl stop strata", "would: systemctl disable --quiet strata", "would: comfy stop",
+                          "would: ollama start", "would: warm ollama muse-glimmer-1.5:30b-128k", "would apply chat-muse-glimmer"])
 
     def test_unknown_name(self):
         rc, _, err = run("apply", "nope", "--dry-run")

@@ -1,7 +1,7 @@
 # kvasir profile: what runs on the GPU. Schema + rules: config/kvasir-profiles/README.md
 # Meta Muse Glimmer 1.5 30B (dense 29.6B incl. a ~1.8B vision encoder, 52 layers, sliding-window attention
-# 3 local : 1 global, 2 KV heads, Apache 2.0, released 2026-12-18). Not a Strata family, so it uses the
-# Windows-side Ollama lane like chat-nemotron-nano. Needs Ollama >= 0.40.25 (kvasir: 0.40.26 since 2026-12-30).
+# 3 local : 1 global, 2 KV heads, Apache 2.0, released 2026-12-18). Not a Strata family, so it runs on the
+# Windows-side Ollama on kvasir (:11434). The broker's idle home profile. Needs Ollama >= 0.40.25 (kvasir: 0.40.26 since 2026-12-30).
 # Weights: `ollama pull muse-glimmer-1.5:30b` = Meta's INT4-Q4_K build (19 GB: model + vision projector +
 # DFlash-2 drafter, all used automatically). muse-glimmer-1.5:30b-128k is that tag with num_ctx 131072 baked in
 # (`/api/create` from the base, no extra disk). Hermes reads num_ctx from the tag, so the warm model and the
