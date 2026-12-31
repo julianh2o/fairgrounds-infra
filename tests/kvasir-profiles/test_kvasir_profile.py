@@ -85,10 +85,10 @@ class FakeKvasir(unittest.TestCase):
 
 class TestRealProfiles(FakeKvasir):
     def test_the_premade_profiles_validate(self):
-        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-muse-glimmer", "chat-muse-glimmer-abliterated", "chat-qwen4", "render"])
+        self.assertEqual(sorted(os.path.basename(p)[:-5] for p in REAL), ["chat-flash", "chat-muse-glimmer", "chat-qwen4", "render"])
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out.count("ok   "), 5, out)
+        self.assertEqual(out.count("ok   "), 4, out)
 
     def test_the_bad_profile_fails_loudly(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, BAD)
@@ -99,7 +99,7 @@ class TestRealProfiles(FakeKvasir):
     def test_one_bad_file_fails_the_whole_set(self):
         rc, out, _ = run("validate", "--flags-json", FLAGS, *REAL, BAD)
         self.assertEqual(rc, 1)
-        self.assertIn("1 of 6 profile(s) failed", out)
+        self.assertIn("1 of 5 profile(s) failed", out)
 
     def test_missing_files_and_engine(self):
         os.remove(self.root + "/opt/strata/data/packs/qwen4-35b-a3b-balanced/tokenizer")
@@ -116,10 +116,10 @@ class TestRealProfiles(FakeKvasir):
         self.assertIn("ollama model qwen3-vl:8b-instruct isn't pulled", out)
 
     def test_unpulled_glimmer(self):
-        os.remove(self.root + os.path.join(kp.OLLAMA_MODELS, "manifests/registry.ollama.ai/library/muse-glimmer-1.5/30b-128k"))
+        os.remove(self.root + os.path.join(kp.OLLAMA_MODELS, "manifests/registry.ollama.ai/library/muse-glimmer-1.5-abliterated/30b-128k"))
         rc, out, _ = run("validate", "--flags-json", FLAGS, os.path.join(PROFILES, "chat-muse-glimmer.yaml"))
         self.assertEqual(rc, 1)
-        self.assertIn("ollama model muse-glimmer-1.5:30b-128k isn't pulled", out)
+        self.assertIn("ollama model muse-glimmer-1.5-abliterated:30b-128k isn't pulled", out)
 
     def test_manifests_v2_also_counts_as_pulled(self):
         """Ollama >=0.40 writes <store>/manifests-v2/ollama.com/library/<name>/<tag> on create."""
@@ -155,11 +155,11 @@ class TestRealProfiles(FakeKvasir):
         self.assertEqual(rc, 0)
         d = json.loads(out)
         by = {p["name"]: p for p in d["profiles"]}
-        self.assertEqual(sorted(by), ["chat-flash", "chat-muse-glimmer", "chat-muse-glimmer-abliterated", "chat-qwen4", "render"])
+        self.assertEqual(sorted(by), ["chat-flash", "chat-muse-glimmer", "chat-qwen4", "render"])
         self.assertEqual(by["chat-qwen4"]["strata"]["served_name"], "qwen4-35b-a3b-balanced")
         self.assertIs(by["chat-qwen4"]["comfy"], False)
         self.assertIs(by["render"]["strata"], False)
-        self.assertEqual(by["chat-muse-glimmer"]["ollama"]["models"], ["muse-glimmer-1.5:30b-128k"])
+        self.assertEqual(by["chat-muse-glimmer"]["ollama"]["models"], ["muse-glimmer-1.5-abliterated:30b-128k"])
         self.assertIs(by["chat-muse-glimmer"]["comfy"], False)
         self.assertEqual(by["chat-qwen4"]["expect"]["vram_gib"], 23.1)
 
@@ -238,7 +238,7 @@ class TestApplyDryRun(FakeKvasir):
         self.assertEqual(rc, 0, out)
         self.assertEqual([l for l in out.splitlines() if l.startswith("would")],
                          ["would: systemctl stop strata", "would: systemctl disable --quiet strata", "would: comfy stop",
-                          "would: ollama start", "would: warm ollama muse-glimmer-1.5:30b-128k", "would apply chat-muse-glimmer"])
+                          "would: ollama start", "would: warm ollama muse-glimmer-1.5-abliterated:30b-128k", "would apply chat-muse-glimmer"])
 
     def test_unknown_name(self):
         rc, _, err = run("apply", "nope", "--dry-run")
